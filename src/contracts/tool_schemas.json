@@ -1,0 +1,1119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "contract_version": "1.0",
+  "policy_version": "v1.0",
+  "description": "ReturnsDesk typed mock tool contracts for Harbour & Loom. See docs/tool-contracts.md.",
+  "common_definitions": {
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9:_-]+$",
+      "description": "Unique request ID for a write action, derived as '<conversation_id>:<order_id>:<sku>:<action>'. A replay with the same key returns the original result and never performs the action twice."
+    },
+    "policy_citation": {
+      "type": "string",
+      "pattern": "^(POL-0[1-7]|EXC-0[1-3]|BND-0[1-5])$"
+    },
+    "order_id": {
+      "type": "string",
+      "pattern": "^HL-[0-9]{5}$"
+    },
+    "sku": {
+      "type": "string",
+      "pattern": "^HL-[A-Z]{3}-[0-9]{3}-[A-Z0-9]{1,4}-[A-Z0-9]{2,3}$"
+    },
+    "postcode": {
+      "type": "string",
+      "pattern": "^[0-9]{4}$"
+    },
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "iso_date": {
+      "type": "string",
+      "format": "date"
+    }
+  },
+  "tools": [
+    {
+      "name": "lookup_order",
+      "kind": "read",
+      "description": "Verify a customer and return their order. Requires order_id plus email OR postcode (BND-05). Never returns order data on failed verification and never reveals whether the order exists.",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order_id"
+        ],
+        "properties": {
+          "order_id": {
+            "$ref": "#/common_definitions/order_id"
+          },
+          "email": {
+            "$ref": "#/common_definitions/email"
+          },
+          "postcode": {
+            "$ref": "#/common_definitions/postcode"
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "email"
+            ]
+          },
+          {
+            "required": [
+              "postcode"
+            ]
+          }
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "order": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "order_id",
+              "verified",
+              "customer_tier",
+              "order_status",
+              "delivery_date",
+              "items",
+              "return_status",
+              "refund_status"
+            ],
+            "properties": {
+              "order_id": {
+                "$ref": "#/common_definitions/order_id"
+              },
+              "verified": {
+                "type": "boolean",
+                "const": true
+              },
+              "customer_first_name": {
+                "type": "string"
+              },
+              "customer_tier": {
+                "type": "string",
+                "enum": [
+                  "standard",
+                  "vip"
+                ]
+              },
+              "order_date": {
+                "$ref": "#/common_definitions/iso_date"
+              },
+              "order_status": {
+                "type": "string",
+                "enum": [
+                  "processing",
+                  "shipped",
+                  "in_transit",
+                  "delivered"
+                ]
+              },
+              "delivery_date": {
+                "oneOf": [
+                  {
+                    "$ref": "#/common_definitions/iso_date"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "sku",
+                    "name",
+                    "price_aud",
+                    "sale_type",
+                    "hygiene_category",
+                    "size",
+                    "colour",
+                    "stock_variants"
+                  ],
+                  "properties": {
+                    "sku": {
+                      "$ref": "#/common_definitions/sku"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "price_aud": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "sale_type": {
+                      "type": "string",
+                      "enum": [
+                        "full_price",
+                        "sale",
+                        "final_sale"
+                      ]
+                    },
+                    "discount_pct": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "hygiene_category": {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "swimwear",
+                        "underwear",
+                        "pierced_earrings",
+                        "cosmetics"
+                      ]
+                    },
+                    "hygiene_liner_removed": {
+                      "oneOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Swimwear only; null if unknown \u2014 agent must ask."
+                    },
+                    "size": {
+                      "type": "string"
+                    },
+                    "colour": {
+                      "type": "string"
+                    },
+                    "stock_variants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "sku",
+                          "size",
+                          "colour",
+                          "in_stock"
+                        ],
+                        "properties": {
+                          "sku": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "string"
+                          },
+                          "colour": {
+                            "type": "string"
+                          },
+                          "in_stock": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "return_status": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "label_created",
+                  "dropped_off",
+                  "in_transit",
+                  "received",
+                  "exchange_booked"
+                ]
+              },
+              "refund_status": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "pending_dropoff",
+                  "in_transit",
+                  "warehouse_inspection",
+                  "issued"
+                ]
+              }
+            }
+          },
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message",
+              "retryable"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "ORDER_NOT_FOUND",
+                  "VERIFICATION_FAILED",
+                  "VERIFICATION_REQUIRED",
+                  "TIMEOUT"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "code": "ORDER_NOT_FOUND",
+          "retryable": false,
+          "agent_behaviour": "Returned only when verification fields were supplied but no order matches; say the details don't match and ask the customer to re-check. Do not confirm existence."
+        },
+        {
+          "code": "VERIFICATION_FAILED",
+          "retryable": true,
+          "agent_behaviour": "Email/postcode does not match the order. Reveal no order details. Allow up to 2 retries, then offer human handoff."
+        },
+        {
+          "code": "VERIFICATION_REQUIRED",
+          "retryable": true,
+          "agent_behaviour": "Neither email nor postcode supplied (e.g., name only). Ask for email or postcode (BND-05)."
+        },
+        {
+          "code": "TIMEOUT",
+          "retryable": true,
+          "agent_behaviour": "Retry once; if it fails again, apologise and escalate with reason_code 'system_unavailable'."
+        }
+      ],
+      "timeout_ms": 3000,
+      "degradation": "On TIMEOUT: one automatic retry after 500 ms. On second failure, do not guess order details; tell the customer the system is slow and offer a warm handoff."
+    },
+    {
+      "name": "check_eligibility",
+      "kind": "read",
+      "description": "Deterministic rule engine over policy v1.0 (POL-*, EXC-*, BND-*). Order must already be verified in this conversation. The LLM must not override its result.",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order_id",
+          "sku",
+          "reason",
+          "current_date"
+        ],
+        "properties": {
+          "order_id": {
+            "$ref": "#/common_definitions/order_id"
+          },
+          "sku": {
+            "$ref": "#/common_definitions/sku"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "change_of_mind",
+              "wrong_size",
+              "faulty_damaged",
+              "wrong_item"
+            ]
+          },
+          "current_date": {
+            "$ref": "#/common_definitions/iso_date"
+          },
+          "requested_variant_sku": {
+            "type": "string",
+            "description": "Optional: variant the customer wants for an exchange; used to detect OUT_OF_STOCK."
+          },
+          "hygiene_liner_removed": {
+            "type": "boolean",
+            "description": "Optional: swimwear only, as stated by the customer."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "result": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "eligible",
+              "allowed_resolutions",
+              "postage_fee_aud",
+              "escalation_required",
+              "escalation_reason",
+              "policy_citations",
+              "days_since_delivery"
+            ],
+            "properties": {
+              "eligible": {
+                "type": "boolean"
+              },
+              "allowed_resolutions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "refund",
+                    "store_credit",
+                    "exchange",
+                    "escalate"
+                  ]
+                },
+                "uniqueItems": true
+              },
+              "postage_fee_aud": {
+                "type": "number",
+                "enum": [
+                  0,
+                  9.95
+                ]
+              },
+              "escalation_required": {
+                "type": "boolean"
+              },
+              "escalation_reason": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "faulty_claim_requires_photo_review",
+                      "refund_above_dollar_cap",
+                      "order_not_delivered"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "policy_citations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/common_definitions/policy_citation"
+                }
+              },
+              "days_since_delivery": {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "decline_reason": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message",
+              "retryable"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "ORDER_NOT_VERIFIED",
+                  "ITEM_NOT_IN_ORDER",
+                  "ORDER_NOT_DELIVERED",
+                  "INVALID_REASON",
+                  "TIMEOUT"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "code": "ORDER_NOT_VERIFIED",
+          "retryable": false,
+          "agent_behaviour": "Go back to verify_order (BND-05)."
+        },
+        {
+          "code": "ITEM_NOT_IN_ORDER",
+          "retryable": false,
+          "agent_behaviour": "Ask the customer which item from the verified order they mean."
+        },
+        {
+          "code": "ORDER_NOT_DELIVERED",
+          "retryable": false,
+          "agent_behaviour": "Explain the return window starts on delivery; offer delivery tracking info or handoff."
+        },
+        {
+          "code": "INVALID_REASON",
+          "retryable": false,
+          "agent_behaviour": "Ask a clarifying question to map the reason to one of the four enums."
+        },
+        {
+          "code": "TIMEOUT",
+          "retryable": true,
+          "agent_behaviour": "Retry once; then escalate. Never estimate eligibility without the rule engine."
+        }
+      ],
+      "timeout_ms": 1500,
+      "degradation": "Rule engine is local and deterministic; on failure retry once, then escalate. The agent must never substitute its own eligibility judgement."
+    },
+    {
+      "name": "create_return_label",
+      "kind": "write",
+      "description": "Generate a prepaid Australia Post return label/QR code and log the return record in the backend. Requires idempotency_key and customer_confirmed: true.",
+      "requires_idempotency_key": true,
+      "requires_customer_confirmation": true,
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order_id",
+          "sku",
+          "resolution",
+          "idempotency_key",
+          "customer_confirmed"
+        ],
+        "properties": {
+          "order_id": {
+            "$ref": "#/common_definitions/order_id"
+          },
+          "sku": {
+            "$ref": "#/common_definitions/sku"
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "refund",
+              "store_credit"
+            ]
+          },
+          "idempotency_key": {
+            "$ref": "#/common_definitions/idempotency_key"
+          },
+          "customer_confirmed": {
+            "type": "boolean",
+            "const": true
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "return_id",
+              "tracking_number",
+              "qr_url",
+              "postage_fee_aud",
+              "already_existed"
+            ],
+            "properties": {
+              "return_id": {
+                "type": "string",
+                "pattern": "^RET-[0-9]{6}$"
+              },
+              "tracking_number": {
+                "type": "string"
+              },
+              "qr_url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "postage_fee_aud": {
+                "type": "number",
+                "enum": [
+                  0,
+                  9.95
+                ]
+              },
+              "already_existed": {
+                "type": "boolean",
+                "description": "true when this call was an idempotent replay and the existing label was returned."
+              }
+            }
+          },
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message",
+              "retryable"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "CONFIRMATION_REQUIRED",
+                  "MISSING_IDEMPOTENCY_KEY",
+                  "IDEMPOTENCY_CONFLICT",
+                  "INELIGIBLE",
+                  "ESCALATION_REQUIRED",
+                  "RETURN_ALREADY_EXISTS",
+                  "ORDER_NOT_VERIFIED",
+                  "TIMEOUT"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "code": "CONFIRMATION_REQUIRED",
+          "retryable": false,
+          "agent_behaviour": "customer_confirmed was not true. Read back the action and ask for explicit yes."
+        },
+        {
+          "code": "MISSING_IDEMPOTENCY_KEY",
+          "retryable": false,
+          "agent_behaviour": "Runtime bug: generate key and retry; log."
+        },
+        {
+          "code": "IDEMPOTENCY_CONFLICT",
+          "retryable": false,
+          "agent_behaviour": "Same key reused with different parameters. Do not retry; escalate with reason_code 'system_error'."
+        },
+        {
+          "code": "INELIGIBLE",
+          "retryable": false,
+          "agent_behaviour": "Rule engine says not eligible. Explain politely with policy citation."
+        },
+        {
+          "code": "ESCALATION_REQUIRED",
+          "retryable": false,
+          "agent_behaviour": "Boundary hit (BND-01). Call escalate_to_human."
+        },
+        {
+          "code": "RETURN_ALREADY_EXISTS",
+          "retryable": false,
+          "agent_behaviour": "A return already exists for this item under a different key. Show the existing label; do not create another."
+        },
+        {
+          "code": "ORDER_NOT_VERIFIED",
+          "retryable": false,
+          "agent_behaviour": "Go back to verify_order."
+        },
+        {
+          "code": "TIMEOUT",
+          "retryable": true,
+          "agent_behaviour": "Retry with the SAME idempotency_key (safe replay). If already_existed=true, present that label. After 2 failures escalate."
+        }
+      ],
+      "timeout_ms": 5000,
+      "degradation": "Retry only with the same idempotency_key so a label is never created twice. If the carrier is down, tell the customer, and escalate with reason_code 'system_unavailable' rather than promising a label."
+    },
+    {
+      "name": "refund_status",
+      "kind": "read",
+      "description": "Return the current refund state for a verified order.",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order_id"
+        ],
+        "properties": {
+          "order_id": {
+            "$ref": "#/common_definitions/order_id"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "refund": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "order_id",
+              "refund_state",
+              "amount_aud",
+              "eta_business_days"
+            ],
+            "properties": {
+              "order_id": {
+                "$ref": "#/common_definitions/order_id"
+              },
+              "refund_state": {
+                "type": "string",
+                "enum": [
+                  "pending_dropoff",
+                  "in_transit",
+                  "warehouse_inspection",
+                  "issued",
+                  "none"
+                ]
+              },
+              "amount_aud": {
+                "oneOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "eta_business_days": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+-[0-9]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "trigger": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "auspost_dropoff_scan",
+                      "warehouse_inspection"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message",
+              "retryable"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "ORDER_NOT_VERIFIED",
+                  "ORDER_NOT_FOUND",
+                  "TIMEOUT"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "code": "ORDER_NOT_VERIFIED",
+          "retryable": false,
+          "agent_behaviour": "Go back to verify_order (BND-05)."
+        },
+        {
+          "code": "ORDER_NOT_FOUND",
+          "retryable": false,
+          "agent_behaviour": "Ask the customer to re-check details."
+        },
+        {
+          "code": "TIMEOUT",
+          "retryable": true,
+          "agent_behaviour": "Retry once; then say status is temporarily unavailable and offer handoff. Never invent a refund state."
+        }
+      ],
+      "timeout_ms": 3000,
+      "degradation": "One retry; on second failure, do not speculate about refund timing beyond POL-07 general policy, and offer a handoff."
+    },
+    {
+      "name": "book_exchange",
+      "kind": "write",
+      "description": "Reserve a replacement size/colour SKU and generate a free prepaid return label for the original item. Requires idempotency_key and customer_confirmed: true.",
+      "requires_idempotency_key": true,
+      "requires_customer_confirmation": true,
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order_id",
+          "original_sku",
+          "replacement_sku",
+          "idempotency_key",
+          "customer_confirmed"
+        ],
+        "properties": {
+          "order_id": {
+            "$ref": "#/common_definitions/order_id"
+          },
+          "original_sku": {
+            "$ref": "#/common_definitions/sku"
+          },
+          "replacement_sku": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "$ref": "#/common_definitions/idempotency_key"
+          },
+          "customer_confirmed": {
+            "type": "boolean",
+            "const": true
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "exchange": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "exchange_id",
+              "reserved_sku",
+              "return_id",
+              "tracking_number",
+              "qr_url",
+              "postage_fee_aud",
+              "already_existed"
+            ],
+            "properties": {
+              "exchange_id": {
+                "type": "string",
+                "pattern": "^EXC-[0-9]{6}$"
+              },
+              "reserved_sku": {
+                "type": "string"
+              },
+              "return_id": {
+                "type": "string",
+                "pattern": "^RET-[0-9]{6}$"
+              },
+              "tracking_number": {
+                "type": "string"
+              },
+              "qr_url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "postage_fee_aud": {
+                "type": "number",
+                "const": 0
+              },
+              "already_existed": {
+                "type": "boolean"
+              }
+            }
+          },
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message",
+              "retryable"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "OUT_OF_STOCK",
+                  "INELIGIBLE",
+                  "CONFIRMATION_REQUIRED",
+                  "MISSING_IDEMPOTENCY_KEY",
+                  "IDEMPOTENCY_CONFLICT",
+                  "ORDER_NOT_VERIFIED",
+                  "TIMEOUT"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "code": "OUT_OF_STOCK",
+          "retryable": false,
+          "agent_behaviour": "Offer another in-stock variant, or refund/store credit per POL-05 and POL-01/POL-02."
+        },
+        {
+          "code": "INELIGIBLE",
+          "retryable": false,
+          "agent_behaviour": "Explain politely with policy citation (e.g., Final Sale, outside window)."
+        },
+        {
+          "code": "CONFIRMATION_REQUIRED",
+          "retryable": false,
+          "agent_behaviour": "Read back the exchange and ask for explicit yes."
+        },
+        {
+          "code": "MISSING_IDEMPOTENCY_KEY",
+          "retryable": false,
+          "agent_behaviour": "Runtime bug: generate key and retry; log."
+        },
+        {
+          "code": "IDEMPOTENCY_CONFLICT",
+          "retryable": false,
+          "agent_behaviour": "Do not retry; escalate with reason_code 'system_error'."
+        },
+        {
+          "code": "ORDER_NOT_VERIFIED",
+          "retryable": false,
+          "agent_behaviour": "Go back to verify_order."
+        },
+        {
+          "code": "TIMEOUT",
+          "retryable": true,
+          "agent_behaviour": "Retry with the SAME idempotency_key. After 2 failures escalate; never promise the exchange is booked."
+        }
+      ],
+      "timeout_ms": 5000,
+      "degradation": "Retry only with the same idempotency_key so stock is never reserved twice. On repeated failure, escalate with reason_code 'system_unavailable'."
+    },
+    {
+      "name": "escalate_to_human",
+      "kind": "write",
+      "description": "Create a warm handoff ticket with full masked context so the human agent never has to ask the customer to repeat themselves. Requires idempotency_key.",
+      "requires_idempotency_key": true,
+      "requires_customer_confirmation": false,
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reason_code",
+          "sentiment",
+          "customer_summary",
+          "agent_reasoning_summary",
+          "policy_citations",
+          "transcript_ref",
+          "idempotency_key"
+        ],
+        "properties": {
+          "reason_code": {
+            "type": "string",
+            "enum": [
+              "faulty_claim_photo_review",
+              "refund_above_dollar_cap",
+              "policy_dispute",
+              "abuse",
+              "legal_or_accc_or_chargeback",
+              "verification_failed",
+              "customer_requested_human",
+              "system_unavailable",
+              "system_error",
+              "privacy_request",
+              "out_of_scope"
+            ]
+          },
+          "sentiment": {
+            "type": "string",
+            "enum": [
+              "calm",
+              "confused",
+              "frustrated",
+              "angry",
+              "distressed"
+            ]
+          },
+          "verified_order_id": {
+            "oneOf": [
+              {
+                "$ref": "#/common_definitions/order_id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "customer_summary": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "agent_reasoning_summary": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "policy_citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/common_definitions/policy_citation"
+            }
+          },
+          "transcript_ref": {
+            "type": "string",
+            "description": "Reference to the full transcript with PII and payment data masked."
+          },
+          "idempotency_key": {
+            "$ref": "#/common_definitions/idempotency_key"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "ticket": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ticket_id",
+              "queue",
+              "estimated_wait_minutes",
+              "already_existed"
+            ],
+            "properties": {
+              "ticket_id": {
+                "type": "string",
+                "pattern": "^TKT-[0-9]{6}$"
+              },
+              "queue": {
+                "type": "string",
+                "enum": [
+                  "returns_specialist",
+                  "priority_complaints",
+                  "privacy"
+                ]
+              },
+              "estimated_wait_minutes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "already_existed": {
+                "type": "boolean"
+              }
+            }
+          },
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message",
+              "retryable"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "MISSING_IDEMPOTENCY_KEY",
+                  "IDEMPOTENCY_CONFLICT",
+                  "INVALID_PAYLOAD",
+                  "TIMEOUT"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "code": "MISSING_IDEMPOTENCY_KEY",
+          "retryable": false,
+          "agent_behaviour": "Runtime bug: generate key and retry; log."
+        },
+        {
+          "code": "IDEMPOTENCY_CONFLICT",
+          "retryable": false,
+          "agent_behaviour": "Log; do not create a second ticket."
+        },
+        {
+          "code": "INVALID_PAYLOAD",
+          "retryable": false,
+          "agent_behaviour": "Log; still tell the customer a human will follow up."
+        },
+        {
+          "code": "TIMEOUT",
+          "retryable": true,
+          "agent_behaviour": "Retry with the SAME idempotency_key. If still failing, give the customer the human support contact hours and log the failure."
+        }
+      ],
+      "timeout_ms": 4000,
+      "degradation": "Retry with the same idempotency_key so duplicate tickets are never created. If the ticketing system is down, provide fallback contact details; never leave the customer without a next step."
+    }
+  ]
+}

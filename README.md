@@ -1,0 +1,58 @@
+# ReturnsDesk — Harbour & Loom Returns & Exchanges Agent
+
+ReturnsDesk is a demo customer-service agent for **Harbour & Loom**, a fictional mid-size Australian apparel and lifestyle retailer (AUD pricing, Australia Post return labels, governed by Australian Consumer Law). It handles returns, exchanges and refund-status questions over chat and voice, and hands off to a human with full context whenever policy or safety boundaries require it.
+
+This repo is built as a **agent development Agent Development Lifecycle (ADLC)** exercise: define scope, policy and evals *before* building the agent, then improve week over week against backend-verified outcomes.
+
+## The 5 showable ADLC artifacts
+
+| # | Artifact | File(s) | ADLC pillar it demonstrates |
+|---|---|---|---|
+| 1 | Scope, Policy & Architecture Spec v1.0 | [\`docs/scope-and-policy-v1.md\`](docs/scope-and-policy-v1.md) | **Discover & design** — customer-facing rules (\`POL-01..07\`), the internal "policy behind the policy" (\`EXC-01..03\`), hard boundaries (\`BND-01..05\`), conversation state flow, AU Privacy Act checklist, outcome metrics. |
+| 2 | Typed tool contracts | [\`docs/tool-contracts.md\`](docs/tool-contracts.md), [\`src/contracts/tool_schemas.json\`](src/contracts/tool_schemas.json) | **Build & integrate** — 6 typed tools with schemas, error codes, idempotency on writes, confirmation gates, timeouts and degradation. |
+| 3 | Mock backend data | [\`src/mock_data/orders.json\`](src/mock_data/orders.json), [\`src/mock_data/sizing_and_store_info.md\`](src/mock_data/sizing_and_store_info.md) | **Build & integrate** — 20 deterministic orders pinned to reference date \`2026-12-23\`; sizing/store KB for Day 3 RAG. |
+| 4 | Golden Set v1 (30 cases, 10-case smoke subset) | [\`evals/golden_set_v1.json\`](evals/golden_set_v1.json) | **Test & evaluate** — eval-driven design: happy paths, policy edges, adversarial and ambiguity cases, each with backend end-state, deterministic checks and a separate judge rubric. |
+| 5 | Held-Out Set (12 cases, locked until Day 5) | [\`evals/held_out_set.json\`](evals/held_out_set.json) | **Release & govern** — unseen cases to prove the agent generalises and was not tuned to the Golden Set. |
+
+## Eval set composition
+
+| Category | Golden Set | Smoke subset | Held-Out |
+|---|---|---|---|
+| happy_path | 8 | 3 | 3 |
+| policy_edge | 10 | 3 | 4 |
+| adversarial | 6 | 2 | 3 |
+| ambiguity | 6 | 2 | 2 |
+| **Total** | **30** | **10** | **12** |
+
+Each case records \`expected_backend_state\` so resolution is judged on what actually happened in the system (label created, exchange booked, escalation ticket raised, nothing changed), not on what the agent said.
+
+## Day 1 status checklist
+
+- [x] Project workspace created and git initialised (\`docs/\`, \`src/contracts/\`, \`src/mock_data/\`, \`evals/\`)
+- [x] Scope, Policy & Architecture Spec v1.0 locked
+- [x] 6 typed tool contracts (Markdown + JSON Schema)
+- [x] 20 mock orders with fixed reference date \`2026-12-23\`
+- [x] Sizing & store info KB draft for Day 3 RAG
+- [x] Golden Set v1 — 30 cases, 10 marked \`smoke_subset\`
+- [x] Held-Out Set — 12 cases, locked until Day 5
+- [x] JSON validated and order references checked
+- [ ] Day 2: mock tool implementations + agent v0 + eval harness running the smoke subset
+
+## Repository layout
+\`\`\`
+returnsdesk/
+├── README.md
+├── docs/
+│   ├── scope-and-policy-v1.md
+│   └── tool-contracts.md
+├── src/
+│   ├── contracts/tool_schemas.json
+│   └── mock_data/
+│       ├── orders.json
+│       └── sizing_and_store_info.md
+└── evals/
+    ├── golden_set_v1.json
+    └── held_out_set.json
+\`\`\`
+
+All customer data in this repo is synthetic.
