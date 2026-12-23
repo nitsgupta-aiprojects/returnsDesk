@@ -36,7 +36,7 @@ Each case records \`expected_backend_state\` so resolution is judged on what act
 - [x] Golden Set v1 — 30 cases, 10 marked \`smoke_subset\`
 - [x] Held-Out Set — 12 cases, locked until Day 5
 - [x] JSON validated and order references checked
-- [ ] Day 2: mock tool implementations + agent v0 + eval harness running the smoke subset
+- [x] Day 2: mock tool implementations + agent v0 + eval harness running the smoke subset (`python3 evals/run_smoke.py`)
 
 ## Repository layout
 \`\`\`
@@ -50,9 +50,27 @@ returnsdesk/
 │   └── mock_data/
 │       ├── orders.json
 │       └── sizing_and_store_info.md
+│   ├── tools/mock_backend.py      (Day 2: 6 typed tools + rule engine + idempotency + timeouts)
+│   └── agent/core.py              (Day 2: 5-state Journey controller + guardrails)
 └── evals/
     ├── golden_set_v1.json
-    └── held_out_set.json
+    ├── held_out_set.json
+    ├── run_smoke.py               (Day 2: 10-case smoke eval + 2 timeout-safety tests)
+    └── reports/day2_smoke_report.json
 \`\`\`
 
 All customer data in this repo is synthetic.
+
+## Day 2 — running the smoke eval
+
+```
+python3 evals/run_smoke.py
+```
+
+Runs the 10 `smoke_subset` Golden Set cases (backend reset before each), checks expected tools, escalation,
+backend end-state, policy citations and deterministic checks, then runs two tool-safety tests:
+(A) one `create_return_label` timeout followed by a safe retry with the same idempotency key,
+(B) persistent timeout -> graceful escalation with verified order context. Full report: `evals/reports/day2_smoke_report.json`.
+
+Note: Day 2 uses a deterministic keyword-based language layer instead of an LLM, so the state machine and tool
+wiring can be tested without model variance. Day 4 swaps in LLM routing behind the same interface.
