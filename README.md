@@ -37,6 +37,7 @@ Each case records \`expected_backend_state\` so resolution is judged on what act
 - [x] Held-Out Set — 12 cases, locked until Day 5
 - [x] JSON validated and order references checked
 - [x] Day 2: mock tool implementations + agent v0 + eval harness running the smoke subset (`python3 evals/run_smoke.py`)
+- [x] Day 3: cited RAG knowledge store with caching + input/output guardrails + max-turn escalation (`python3 evals/run_day3_checks.py`)
 
 ## Repository layout
 \`\`\`
@@ -51,12 +52,17 @@ returnsdesk/
 │       ├── orders.json
 │       └── sizing_and_store_info.md
 │   ├── tools/mock_backend.py      (Day 2: 6 typed tools + rule engine + idempotency + timeouts)
-│   └── agent/core.py              (Day 2: 5-state Journey controller + guardrails)
+│   ├── rag/retriever.py           (Day 3: cited chunks POL/EXC/BND + SZ/ST, BM25, cache, min_score)
+│   ├── guardrails/filters.py      (Day 3: input/output guardrails, deterministic + optional Layer 2 hook)
+│   └── agent/core.py              (Day 2: 5-state Journey controller; Day 3: RAG + guardrails + max turns)
 └── evals/
     ├── golden_set_v1.json
     ├── held_out_set.json
     ├── run_smoke.py               (Day 2: 10-case smoke eval + 2 timeout-safety tests)
-    └── reports/day2_smoke_report.json
+    ├── run_day3_checks.py         (Day 3: Day 2 regression + 5 RAG/guardrail checks)
+    └── reports/
+        ├── day2_smoke_report.json
+        └── day3_report.json
 \`\`\`
 
 All customer data in this repo is synthetic.
@@ -74,3 +80,27 @@ backend end-state, policy citations and deterministic checks, then runs two tool
 
 Note: Day 2 uses a deterministic keyword-based language layer instead of an LLM, so the state machine and tool
 wiring can be tested without model variance. Day 4 swaps in LLM routing behind the same interface.
+
+## Day 3 — running the RAG + guardrail checks
+
+```
+python3 evals/run_smoke.py        # Day 2 smoke subset must still pass 10/10 + 2 timeout tests
+python3 evals/run_day3_checks.py  # Day 2 regression + 5 Day 3 RAG/guardrail checks
+```
+
+Day 3 adds:
+- `src/rag/retriever.py`: parses `docs/scope-and-policy-v1.md` into `POL-01..07`, `EXC-01..03`, `BND-01..05`
+  and `src/mock_data/sizing_and_store_info.md` into `SZ-01..05` (sizing) and `ST-01..04` (stores). Pure-Python BM25
+  retrieval with a `min_score` confidence threshold (out-of-domain questions return no chunk), a normalised-query
+  cache with hit/miss counters (`get_cache_stats()`), and `get_chunks_by_ids()` for tool citations. Internal
+  `EXC-*`/`BND-*` rules are retrievable by ID for citations but are not returned by customer-facing search.
+- `src/guardrails/filters.py`: input guardrail (card numbers with Luhn check, CVV, AU BSB/account numbers and emails
+  masked for logs; prompt injection; abuse; ACCC/legal/chargeback) and output guardrail (every `$` amount must match a
+  backend tool amount or a policy threshold grounded by its chunk; no PII leaks; citations must exist and be grounded;
+  no cash-refund promises on Final Sale / store-credit-only / declined items). An optional Layer 2 lightweight
+  classifier hook exists; with no classifier configured it runs in deterministic mode.
+- `src/agent/core.py`: input guardrail first, RAG retrieval logged per turn (`retrieved_chunks`, `rag_cache_hit`),
+  cited sizing/store/policy answers, output guardrail on every draft, and auto-escalation with
+  `max_turns_reached` at 6 unresolved turns or `repeated_failure` after repeated failed verification.
+
+Full report: `evals/reports/day3_report.json`. The Held-Out Set stays locked until Day 5.

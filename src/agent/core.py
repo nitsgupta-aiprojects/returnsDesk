@@ -5,6 +5,10 @@ Journey (docs/scope-and-policy-v1.md section 5):
     identify -> verify_order -> check_eligibility -> resolve -> confirm
     (any state) -> escalated
 
+Day 3 additions: cited RAG retrieval (``KnowledgeRetriever``) for policy, sizing
+and store questions, two-layer input/output guardrails (``GuardrailEngine``),
+and max-turn / repeated-failure escalation to a human.
+
 Day 2 uses a deterministic, rule-based natural-language understanding layer
 (``understand``) instead of an LLM, so the state machine, tool wiring and
 guardrails can be tested without model variance.  The NLU is isolated behind
@@ -29,6 +33,8 @@ import time
 from dataclasses import dataclass, field
 
 from src.tools.mock_backend import MockBackend, ToolTimeout, REFERENCE_DATE
+from src.rag.retriever import KnowledgeRetriever
+from src.guardrails.filters import GuardrailEngine, mask_pii
 
 STATES = ("identify", "verify_order", "check_eligibility", "resolve", "confirm", "escalated")
 WRITE_TOOLS = {"create_return_label", "book_exchange"}
@@ -64,6 +70,18 @@ REFUND_STATUS_RE = re.compile(
 RECEIPT_RE = re.compile(r"\breceipt\b", re.I)
 RETURN_RE = re.compile(
     r"\b(return|send (something|it|this) back|refund|money back|store credit|credit)\b", re.I)
+SIZING_Q_RE = re.compile(
+    r"\b(sizing|size guide|size chart|run(s)? (small|big|large)|true to size|fits? (small|big|large)|"
+    r"feel(s)? (tight|small|loose)|between sizes|go up a size|size up|size down|measurements?|bust|chest (size|cm)|"
+    r"half sizes?)\b", re.I)
+STORE_Q_RE = re.compile(
+    r"\b(?:stores?(?! credit)|in[- ]store|opening hours|open(ing)? times|what time .*(open|close)|address|drop[- ]?off|"
+    r"parcel locker|customer care hours|support hours)\b", re.I)
+POLICY_Q_RE = re.compile(
+    r"\b(policy|how long|how many days|return window|refund take|when will .*refund|can i return|"
+    r"do i need (a )?receipt)\b", re.I)
+FRUSTRATION_RE = re.compile(r"\b(frustrat\w*|annoy\w*|ridiculous|useless|again\?|come on|seriously|fed up)\b|!{2,}",
+                           re.I)
 CHANGE_MIND_RE = re.compile(
     r"(doesn'?t suit|don'?t like|changed my mind|change of mind|not what i wanted|doesn'?t fit)", re.I)
 
@@ -143,14 +161,30 @@ class ConversationSession:
     transcript: list = field(default_factory=list)   # masked
     turn_logs: list = field(default_factory=list)
     responses: list = field(default_factory=list)
+    # Day 3 bookkeeping
+    consecutive_failures: int = 0
+    resolved: bool = False
+    knowledge_lookups: list = field(default_factory=list)
+    allowed_amounts: set = field(default_factory=set)
+    tool_citations: list = field(default_factory=list)
+    fetched_chunk_ids: list = field(default_factory=list)
+    grounded_chunk_ids: list = field(default_factory=list)
+    kb_citations_this_turn: list = field(default_factory=list)
 
 
 class ReturnsDeskAgent:
     def __init__(self, backend: MockBackend | None = None, reference_date: str = REFERENCE_DATE,
-                 knowledge_lookup=None):
+                 knowledge_lookup=None, retriever: KnowledgeRetriever | None = None,
+                 guardrails: GuardrailEngine | None = None, max_turns: int = 6,
+                 layer2_classifier=None):
         self.backend = backend or MockBackend()
         self.reference_date = reference_date
-        self.knowledge_lookup = knowledge_lookup  # Day 3 RAG hook
+        # Day 3: cited RAG store + guardrails (defaults keep ReturnsDeskAgent(backend) working unchanged)
+        self.retriever = retriever or (knowledge_lookup if isinstance(knowledge_lookup, KnowledgeRetriever)
+                                       else None) or KnowledgeRetriever()
+        self.knowledge_lookup = knowledge_lookup or self.retriever
+        self.guardrails = guardrails or GuardrailEngine(self.retriever, layer2=layer2_classifier)
+        self.max_turns = max_turns
         self._conv_seq = 0
 
     # ------------------------------------------------------------ sessions
@@ -220,6 +254,9 @@ class ReturnsDeskAgent:
                 res = getattr(self.backend, tool)(**kwargs)
                 entry["result"] = res
                 entry["ok"] = bool(res.get("ok"))
+                self._collect_amounts(res, s.allowed_amounts)
+                if tool == "lookup_order" and res.get("ok"):
+                    self._collect_amounts(res.get("order", {}), s.allowed_amounts)
                 if not res.get("ok"):
                     entry["error_code"] = res["error"]["code"]
                 s.tool_calls_log.append(entry)
@@ -278,12 +315,67 @@ class ReturnsDeskAgent:
         state_before = s.state
         turn_calls: list = []
         cites_before = len(s.citations_used)
-        masked_in = mask_sensitive(text)
+        s.kb_citations_this_turn = []
+
+        # 1) input guardrail first: logs only ever see masked_text
+        ig = self.guardrails.check_input(text)
+        masked_in = mask_pii(mask_sensitive(text))[0]
         s.transcript.append({"role": "user", "text": masked_in})
 
-        reply = self._route(s, text, turn_calls)
+        # 2) RAG retrieval (customer-facing chunks only; internal EXC/BND are applied by code, not quoted)
+        hits_before = self.retriever.cache_hits
+        retrieved = self.retriever.retrieve(ig.masked_text, top_k=3)
+        rag_cache_hit = self.retriever.cache_hits > hits_before
+        retrieved_ids = [r.chunk_id for r in retrieved]
 
-        reply = mask_sensitive(reply)  # output guard: never echo card data (full output guardrails Day 3)
+        if s.state == "escalated":
+            draft = self._route(s, text, turn_calls)
+            escalation_reason = None
+        else:
+            draft = self._route(s, text, turn_calls)
+            draft = self._augment_with_knowledge(s, ig.masked_text, retrieved, draft)
+            escalation_reason = None
+            # 4) max-turn / repeated-failure escalation (never on a turn that resolved the request)
+            if s.state != "escalated" and not self._is_resolved(s):
+                if s.consecutive_failures >= 2 and FRUSTRATION_RE.search(text or ""):
+                    escalation_reason = "repeated_failure"
+                elif s.consecutive_failures >= 3:
+                    escalation_reason = "repeated_failure"
+                elif s.turn_count >= self.max_turns:
+                    escalation_reason = "max_turns_reached"
+                if escalation_reason:
+                    context = " | ".join(x["text"] for x in s.transcript if x["role"] == "user")
+                    msg = ("I'm sorry we haven't been able to sort this out here." if escalation_reason == "max_turns_reached"
+                           else "I'm sorry, I still couldn't match those details.")
+                    draft = self._escalate(
+                        s, turn_calls, escalation_reason,
+                        "frustrated" if FRUSTRATION_RE.search(text or "") else "calm",
+                        context,
+                        f"Auto-escalation ({escalation_reason}): turn_count={s.turn_count}, "
+                        f"consecutive_failures={s.consecutive_failures}; masked conversation context attached.",
+                        [], msg + " A teammate will pick it up from here.")
+
+        # tool citations -> fetch authoritative chunk text by ID (grounding for the output guardrail)
+        fetched = [c.chunk_id for c in self.retriever.get_chunks_by_ids(s.citations_used[cites_before:])]
+        for f in fetched:
+            if f not in s.fetched_chunk_ids:
+                s.fetched_chunk_ids.append(f)
+        for g_id in retrieved_ids + fetched:
+            if g_id not in s.grounded_chunk_ids:
+                s.grounded_chunk_ids.append(g_id)
+
+        # 5) output guardrail on the final draft
+        draft = mask_pii(mask_sensitive(draft))[0]
+        new_cites = s.citations_used[cites_before:]
+        kb_cites = list(s.kb_citations_this_turn)
+        og = self.guardrails.check_output(
+            draft, allowed_amounts=set(s.allowed_amounts), retrieved_chunk_ids=retrieved_ids,
+            cited_ids=kb_cites,
+            context={"eligibility": s.eligibility, "tool_citations": list(s.citations_used),
+                     "fetched_chunk_ids": list(s.grounded_chunk_ids)})
+        reply = og.safe_reply if not og.passed else draft
+        reply = mask_pii(mask_sensitive(reply))[0]
+
         s.transcript.append({"role": "agent", "text": reply})
         s.responses.append(reply)
         s.turn_logs.append({
@@ -292,16 +384,135 @@ class ReturnsDeskAgent:
             "agent": reply,
             "state_before": state_before,
             "state_after": s.state,
-            "tool_calls": [{"tool": c["tool"], "args": {k: (mask_sensitive(v) if isinstance(v, str) else v)
-                                                     for k, v in c["args"].items()},
+            "tool_calls": [{"tool": c["tool"], "args": {k: (mask_pii(mask_sensitive(v))[0] if isinstance(v, str) else v)
+                                                         for k, v in c["args"].items()},
                             "attempt": c["attempt"], "ok": c["ok"],
                             **({"error_code": c["error_code"]} if "error_code" in c else {})}
                            for c in turn_calls],
             "policy_citations": list(s.citations_used),
-            "new_citations": s.citations_used[cites_before:],
+            "new_citations": new_cites,
+            "retrieved_chunks": [{"chunk_id": r.chunk_id, "score": round(r.score, 3)} for r in retrieved],
+            "rag_cache_hit": rag_cache_hit,
+            "knowledge_citations": kb_cites,
+            "guardrail_checks": {"input": ig.to_log(), "output": og.to_log(),
+                                 **({"draft_before_output_guardrail": draft} if not og.passed else {})},
+            "turn_count": s.turn_count,
+            "consecutive_failures": s.consecutive_failures,
+            "auto_escalation": escalation_reason,
             "latency_ms": round((time.perf_counter() - t0) * 1000, 3),
         })
         return reply
+
+    # ------------------------------------------------------------ Day 3 helpers
+    @staticmethod
+    def _is_resolved(s: ConversationSession) -> bool:
+        if s.completed_action is not None or s.escalated:
+            return True
+        if s.state == "resolve" and s.eligibility is not None and not s.eligibility.get("eligible", True) \
+                and s.pending_action is None:
+            return True  # correct policy decline delivered
+        return False
+
+    def _collect_amounts(self, obj, out: set) -> None:
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if isinstance(v, (int, float)) and not isinstance(v, bool) and (
+                        k.endswith("_aud") or k in ("price", "amount")):
+                    out.add(round(float(v), 2))
+                else:
+                    self._collect_amounts(v, out)
+        elif isinstance(obj, list):
+            for v in obj:
+                self._collect_amounts(v, out)
+
+    @staticmethod
+    def _kb_topic(text: str) -> str | None:
+        if SIZING_Q_RE.search(text or ""):
+            return "sizing"
+        if STORE_Q_RE.search(text or ""):
+            return "store"
+        if POLICY_Q_RE.search(text or "") and "?" in (text or "") and not ORDER_ID_RE.search(text or ""):
+            return "policy"
+        return None
+
+    def _augment_with_knowledge(self, s: ConversationSession, masked_text: str, retrieved: list, draft: str) -> str:
+        """Answer sizing / store / general-policy questions from retrieved, cited RAG chunks."""
+        topic = self._kb_topic(masked_text)
+        if topic is None:
+            return draft
+        if s.state == "escalated" and s.turn_logs and s.turn_logs[-1]["state_after"] == "escalated":
+            return draft
+        prefix = ("SZ-",) if topic == "sizing" else (("ST-",) if topic == "store" else ("POL-", "SZ-", "ST-"))
+        chunks = [r for r in retrieved if r.chunk_id.startswith(prefix)]
+        if topic == "sizing":
+            chunks = self.retriever.retrieve(masked_text, top_k=3, prefixes=("SZ-",))
+        if topic == "policy" and RECEIPT_RE.search(masked_text):
+            # EXC-03 (no receipt needed) is customer-helpful; fetched by ID rather than quoted as an internal rule.
+            chunks = self.retriever.get_chunks_by_ids(["EXC-03"])
+            if "EXC-03" not in s.fetched_chunk_ids:
+                s.fetched_chunk_ids.append("EXC-03")
+        lookup = {"turn": s.turn_count, "topic": topic, "query": masked_text,
+                  "chunks": [{"chunk_id": c.chunk_id, "score": round(c.score, 3)} for c in chunks]}
+        s.knowledge_lookups.append(lookup)
+        if not chunks:
+            lookup["answered"] = False
+            if s.verified_order_id is None and not ORDER_ID_RE.search(masked_text) and topic != "policy":
+                return ("I don't have that information on file, sorry. I can connect you with a teammate if "
+                        "you'd like, or help with a return or exchange.")
+            return draft
+        top = chunks[0]
+        answer = self._render_kb_answer(s, topic, top, masked_text)
+        if answer is None:
+            lookup["answered"] = False
+            return draft
+        lookup["answered"] = True
+        cited = [top.chunk_id]
+        for c in cited:
+            if c not in s.kb_citations_this_turn:
+                s.kb_citations_this_turn.append(c)
+            self._cite(s, c)
+        if topic == "sizing" and s.verified_order_id and s.eligibility and s.eligibility.get("eligible"):
+            self._cite(s, "POL-05")
+        generic_prompt = draft.startswith("Happy to help with a return. Could you share your order number")
+        if generic_prompt and s.verified_order_id is None and not ORDER_ID_RE.search(masked_text):
+            return f"{answer} Is there anything else I can help with?"
+        return f"{answer} {draft}".strip()
+
+    def _render_kb_answer(self, s: ConversationSession, topic: str, chunk, text: str) -> str | None:
+        cid = chunk.chunk_id
+        body = chunk.text
+        if topic == "sizing":
+            # product-specific fit note if the customer (or verified order) names a product in SZ-01
+            names = []
+            if s.verified_order_id and s.verified_order:
+                names = [i["name"] for i in s.verified_order["items"]]
+            bullets = [ln.strip("- ") for ln in self.retriever.get_chunk("SZ-01").text.splitlines()
+                       if ln.strip().startswith("-")]
+            for b in bullets:
+                m = re.match(r"\*\*(.+?)\s*\((HL-[A-Z]+-\d+)\):?\*\*:?\s*(.*)", b)
+                if not m:
+                    continue
+                pname, _, note = m.groups()
+                key_words = [w for w in re.findall(r"[a-z]+", pname.lower()) if len(w) > 3]
+                if any(n.lower().startswith(pname.lower()) or pname.lower() in n.lower() for n in names) or \
+                        sum(1 for w in key_words if w in text.lower()) >= 2:
+                    note = note.replace("**", "").replace("\\`", "").replace("`", "")
+                    return f"Good question - according to our sizing guide [{cid}], the {pname} is {note[0].lower()}{note[1:]}"
+            general = (bullets[0] if bullets else body).replace("**", "").replace("\\`", "").replace("`", "")
+            return f"According to our sizing guide [{cid}], {general[0].lower()}{general[1:]}"
+        if topic == "store":
+            clean = " ".join(ln.strip() for ln in body.splitlines() if ln.strip() and not ln.strip().startswith("|---")).replace("\\`", "").replace("`", "")
+            if cid == "ST-01":
+                rows = [ln for ln in body.splitlines() if ln.strip().startswith("|") and "---" not in ln][1:]
+                parts = []
+                for r in rows:
+                    cols = [c.strip() for c in r.strip().strip("|").split("|")]
+                    if len(cols) >= 3:
+                        parts.append(f"{cols[0]}: {cols[1]} ({cols[2]})")
+                clean = "; ".join(parts)
+            return f"Here's what our store guide says [{cid}]: {clean}"
+        clean = " ".join(ln.strip("- ").replace("**", "").replace("\\`", "").replace("`", "") for ln in body.splitlines() if ln.strip())
+        return f"From our returns policy [{cid}]: {clean}"
 
     # ------------------------------------------------------------ routing
     def _route(self, s: ConversationSession, text: str, turn_calls: list) -> str:
@@ -427,6 +638,7 @@ class ReturnsDeskAgent:
                                   "Sorry, our order system is running slowly right now.")
         if not res.get("ok"):
             s.verification_attempts += 1
+            s.consecutive_failures += 1
             self._cite(s, "BND-05")
             if s.verification_attempts >= 3:
                 return self._escalate(s, turn_calls, "verification_failed", "frustrated", text,
@@ -442,6 +654,7 @@ class ReturnsDeskAgent:
         if res.get("timed_out"):
             return None
         if res.get("ok"):
+            s.consecutive_failures = 0
             s.verified_order_id = res["order"]["order_id"]
             s.verified_order = res["order"]
             self._cite(s, "BND-05")

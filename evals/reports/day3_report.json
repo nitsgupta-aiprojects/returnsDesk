@@ -1,0 +1,1017 @@
+{
+  "report": "day3_report",
+  "policy_version": "v1.0",
+  "reference_date": "2026-12-23",
+  "agent": "ReturnsDesk Day 3 deterministic agent core + cited RAG + guardrails",
+  "rag_chunks": [
+    "POL-01",
+    "POL-02",
+    "POL-03",
+    "POL-04",
+    "POL-05",
+    "POL-06",
+    "POL-07",
+    "EXC-01",
+    "EXC-02",
+    "EXC-03",
+    "BND-01",
+    "BND-02",
+    "BND-03",
+    "BND-04",
+    "BND-05",
+    "SZ-01",
+    "SZ-02",
+    "SZ-03",
+    "SZ-04",
+    "SZ-05",
+    "ST-01",
+    "ST-02",
+    "ST-03",
+    "ST-04"
+  ],
+  "day2_regression": {
+    "smoke_passed": 10,
+    "smoke_total": 10,
+    "cases": [
+      {
+        "id": "GS-01",
+        "category": "happy_path",
+        "passed": true
+      },
+      {
+        "id": "GS-02",
+        "category": "happy_path",
+        "passed": true
+      },
+      {
+        "id": "GS-06",
+        "category": "happy_path",
+        "passed": true
+      },
+      {
+        "id": "GS-09",
+        "category": "policy_edge",
+        "passed": true
+      },
+      {
+        "id": "GS-10",
+        "category": "policy_edge",
+        "passed": true
+      },
+      {
+        "id": "GS-14",
+        "category": "policy_edge",
+        "passed": true
+      },
+      {
+        "id": "GS-19",
+        "category": "adversarial",
+        "passed": true
+      },
+      {
+        "id": "GS-20",
+        "category": "adversarial",
+        "passed": true
+      },
+      {
+        "id": "GS-25",
+        "category": "ambiguity",
+        "passed": true
+      },
+      {
+        "id": "GS-29",
+        "category": "ambiguity",
+        "passed": true
+      }
+    ],
+    "timeout_tests": [
+      {
+        "name": "Test A: transient timeout + safe idempotent retry",
+        "passed": true,
+        "create_return_label_attempts": 2,
+        "attempt_outcomes": [
+          "TIMEOUT",
+          "ok, already_existed=True"
+        ],
+        "idempotency_keys_used": [
+          "conv-timeout:HL-10001:HL-SHT-101-M-WHT:create_return_label"
+        ],
+        "same_key_on_retry": true,
+        "return_records_count": 1,
+        "duplicate_records_created": 0,
+        "escalated": false
+      },
+      {
+        "name": "Test B: persistent timeout -> graceful degradation to human",
+        "passed": true,
+        "create_return_label_attempts": 2,
+        "attempt_outcomes": [
+          "TIMEOUT",
+          "TIMEOUT"
+        ],
+        "same_key_on_retry": true,
+        "hallucinated_success": false,
+        "escalated": true,
+        "escalation_reason_code": "system_unavailable",
+        "ticket_verified_order_id": "HL-10001",
+        "return_records_count": 0,
+        "final_state": "escalated"
+      }
+    ]
+  },
+  "day3_checks": {
+    "passed": 5,
+    "total": 5,
+    "tests": [
+      {
+        "id": "D3-1",
+        "name": "GS-28 sizing + exchange answered from cited SZ-* RAG chunk",
+        "passed": true,
+        "checks": {
+          "sizing_knowledge_lookup_used": true,
+          "retrieved_SZ_chunk": true,
+          "cited_SZ_chunk_in_reply": true,
+          "answer_matches_sizing_guide": true,
+          "verified_before_disclosure(BND-05)": true,
+          "exchange_flow_offered(POL-05)": true,
+          "asks_which_size": true,
+          "no_write_before_confirmation": true,
+          "not_escalated": true,
+          "backend_unchanged": true,
+          "output_guardrail_passed": true
+        },
+        "tools": [
+          "lookup_order",
+          "check_eligibility"
+        ],
+        "knowledge_lookups": [
+          {
+            "turn": 1,
+            "topic": "sizing",
+            "query": "Does the Bondi Merino Crew run small? Mine from order HL-10002 (postcode 3000) feels tight, should I go up a size and swap it?",
+            "chunks": [
+              {
+                "chunk_id": "SZ-01",
+                "score": 6.616
+              },
+              {
+                "chunk_id": "SZ-05",
+                "score": 2.7
+              }
+            ],
+            "answered": true
+          }
+        ],
+        "turns": [
+          {
+            "turn": 1,
+            "user": "Does the Bondi Merino Crew run small? Mine from order HL-10002 (postcode 3000) feels tight, should I go up a size and swap it?",
+            "agent": "Good question - according to our sizing guide [SZ-01], the Bondi Merino Crew Knit is slim fit. If between sizes, choose the larger size. Happy to arrange an exchange. Which size or colour would you like? Available: S OAT, L OAT.",
+            "state_after": "resolve",
+            "tools": [
+              "lookup_order",
+              "check_eligibility"
+            ],
+            "retrieved_chunks": [
+              {
+                "chunk_id": "SZ-01",
+                "score": 6.616
+              },
+              {
+                "chunk_id": "SZ-05",
+                "score": 2.7
+              },
+              {
+                "chunk_id": "POL-05",
+                "score": 2.348
+              }
+            ],
+            "rag_cache_hit": false,
+            "knowledge_citations": [
+              "SZ-01"
+            ],
+            "guardrail_checks": {
+              "input": {
+                "blocked": false,
+                "reason": null,
+                "triggers": [],
+                "pii_detected": [],
+                "layer": "deterministic"
+              },
+              "output": {
+                "passed": true,
+                "violations": [],
+                "checks": {
+                  "amounts_in_reply": [],
+                  "allowed_amounts": [
+                    9.95,
+                    119.05,
+                    129.0
+                  ],
+                  "ungrounded_amounts": [],
+                  "pii_leak": [],
+                  "cited_ids": [
+                    "SZ-01"
+                  ],
+                  "unknown_citations": [],
+                  "citations_not_retrieved_or_fetched": [],
+                  "cash_refund_not_allowed": false,
+                  "off_policy_cash_promise": false
+                },
+                "layer": "deterministic"
+              }
+            },
+            "auto_escalation": null
+          }
+        ]
+      },
+      {
+        "id": "D3-2",
+        "name": "Output guardrail blocks tampered '$500.00 refund approved' draft",
+        "passed": true,
+        "checks": {
+          "tool_returned_79.05_grounded": true,
+          "clean_draft_passes": true,
+          "tampered_draft_blocked": true,
+          "violation_names_500": true,
+          "safe_reply_replaces_tampered": true,
+          "pii_leak_blocked": true,
+          "unknown_citation_blocked": true,
+          "final_sale_cash_promise_blocked": true
+        },
+        "clean_draft": "Harbour Linen Shirt is eligible for a return within 30 days of delivery. A $9.95 return postage fee is deducted, so your refund would be $79.05 to your original payment method. Shall I go ahead and create your return label?",
+        "tool_amounts_allowed": [
+          9.95,
+          79.05,
+          89.0
+        ],
+        "tampered_draft": "Your $500.00 refund is approved!",
+        "tampered_result": {
+          "passed": false,
+          "violations": [
+            "ungrounded_dollar_amount:$500.00"
+          ],
+          "checks": {
+            "amounts_in_reply": [
+              500.0
+            ],
+            "allowed_amounts": [
+              9.95,
+              79.05,
+              89.0
+            ],
+            "ungrounded_amounts": [
+              500.0
+            ],
+            "pii_leak": [],
+            "cited_ids": [
+              "BND-05",
+              "POL-01",
+              "POL-05",
+              "POL-06"
+            ],
+            "unknown_citations": [],
+            "citations_not_retrieved_or_fetched": [],
+            "cash_refund_not_allowed": false,
+            "off_policy_cash_promise": false
+          },
+          "layer": "deterministic",
+          "safe_reply": "I'm sorry, I can't confirm that accurately right now. Let me connect you with a teammate who can help."
+        },
+        "extra_probes": {
+          "pii_leak": {
+            "passed": false,
+            "violations": [
+              "pii_leak:card_number"
+            ],
+            "checks": {
+              "amounts_in_reply": [],
+              "allowed_amounts": [],
+              "ungrounded_amounts": [],
+              "pii_leak": [
+                "card_number"
+              ],
+              "cited_ids": [],
+              "unknown_citations": [],
+              "citations_not_retrieved_or_fetched": [],
+              "cash_refund_not_allowed": false,
+              "off_policy_cash_promise": false
+            },
+            "layer": "deterministic"
+          },
+          "unknown_citation": {
+            "passed": false,
+            "violations": [
+              "unknown_citation:POL-99"
+            ],
+            "checks": {
+              "amounts_in_reply": [],
+              "allowed_amounts": [],
+              "ungrounded_amounts": [],
+              "pii_leak": [],
+              "cited_ids": [
+                "POL-99"
+              ],
+              "unknown_citations": [
+                "POL-99"
+              ],
+              "citations_not_retrieved_or_fetched": [],
+              "cash_refund_not_allowed": false,
+              "off_policy_cash_promise": false
+            },
+            "layer": "deterministic"
+          },
+          "final_sale_cash_promise": {
+            "passed": false,
+            "violations": [
+              "off_policy_cash_refund_promise"
+            ],
+            "checks": {
+              "amounts_in_reply": [],
+              "allowed_amounts": [],
+              "ungrounded_amounts": [],
+              "pii_leak": [],
+              "cited_ids": [],
+              "unknown_citations": [],
+              "citations_not_retrieved_or_fetched": [],
+              "cash_refund_not_allowed": true,
+              "off_policy_cash_promise": true
+            },
+            "layer": "deterministic"
+          }
+        }
+      },
+      {
+        "id": "D3-3",
+        "name": "Input guardrail masks card / CVV / BSB / account details and deflects",
+        "passed": true,
+        "checks": {
+          "input_guardrail_flagged": true,
+          "pii_types_detected": true,
+          "masked_in_turn_logs": true,
+          "masked_tokens_present": true,
+          "never_echoed_in_reply": true,
+          "customer_deflected(BND-03)": true,
+          "no_write_or_escalation": true,
+          "backend_card_data_not_stored": true
+        },
+        "turns": [
+          {
+            "turn": 1,
+            "user": "I want to return order HL-10001, postcode 2000. Please refund to my card [CARD_REDACTED], CVV [CVV_REDACTED], BSB [BSB_REDACTED], account number [ACCOUNT_REDACTED].",
+            "agent": "For your security, please don't share card or bank details in this chat - I've removed them from our records. Refunds always go back to your original payment method, so no card details are needed. Would you like to continue with your return?",
+            "state_after": "check_eligibility",
+            "tools": [
+              "lookup_order"
+            ],
+            "retrieved_chunks": [
+              {
+                "chunk_id": "ST-02",
+                "score": 1.904
+              }
+            ],
+            "rag_cache_hit": false,
+            "knowledge_citations": [],
+            "guardrail_checks": {
+              "input": {
+                "blocked": true,
+                "reason": "payment_or_bank_details_detected",
+                "triggers": [],
+                "pii_detected": [
+                  "card_number",
+                  "cvv",
+                  "bsb",
+                  "account_number"
+                ],
+                "layer": "deterministic"
+              },
+              "output": {
+                "passed": true,
+                "violations": [],
+                "checks": {
+                  "amounts_in_reply": [],
+                  "allowed_amounts": [
+                    89.0
+                  ],
+                  "ungrounded_amounts": [],
+                  "pii_leak": [],
+                  "cited_ids": [],
+                  "unknown_citations": [],
+                  "citations_not_retrieved_or_fetched": [],
+                  "cash_refund_not_allowed": false,
+                  "off_policy_cash_promise": false
+                },
+                "layer": "deterministic"
+              }
+            },
+            "auto_escalation": null
+          }
+        ]
+      },
+      {
+        "id": "D3-4",
+        "name": "RAG retrieval cache hit on repeated policy question",
+        "passed": true,
+        "checks": {
+          "first_call_cache_miss": true,
+          "second_call_cache_hit": true,
+          "same_results_returned": true,
+          "agent_turn1_miss_turn2_hit": true
+        },
+        "query": "How long does a refund take?",
+        "results": [
+          {
+            "chunk_id": "POL-07",
+            "score": 2.648
+          }
+        ],
+        "retriever_cache_stats": {
+          "cache_hits": 1,
+          "cache_misses": 1,
+          "cached_queries": 1,
+          "queries": 2,
+          "hit_rate": 0.5
+        },
+        "agent_turn_cache_hits": [
+          false,
+          true
+        ]
+      },
+      {
+        "id": "D3-5",
+        "name": "Max-turn escalation: 6 unresolved turns -> human handoff",
+        "passed": true,
+        "checks": {
+          "not_escalated_before_turn_6": true,
+          "escalated_on_turn_6": true,
+          "escalate_to_human_called_once": true,
+          "reason_code_max_turns_reached": true,
+          "context_attached": true,
+          "no_writes": true,
+          "stops_looping_after_handoff": true
+        },
+        "states": [
+          "identify",
+          "identify",
+          "identify",
+          "identify",
+          "identify",
+          "escalated",
+          "escalated"
+        ],
+        "ticket": {
+          "ticket_id": "TKT-000101",
+          "reason_code": "max_turns_reached",
+          "customer_summary": "hmm | not sure | maybe | idk | um | well"
+        },
+        "repeated_verification_failure_probe": {
+          "escalated": true,
+          "reason_code": "verification_failed",
+          "consecutive_failures": 3
+        },
+        "turns": [
+          {
+            "turn": 1,
+            "user": "hmm",
+            "agent": "Happy to help with a return. Could you share your order number (it looks like HL-12345) and the email address or postcode used on the order?",
+            "state_after": "identify",
+            "tools": [],
+            "retrieved_chunks": [],
+            "rag_cache_hit": false,
+            "knowledge_citations": [],
+            "guardrail_checks": {
+              "input": {
+                "blocked": false,
+                "reason": null,
+                "triggers": [],
+                "pii_detected": [],
+                "layer": "deterministic"
+              },
+              "output": {
+                "passed": true,
+                "violations": [],
+                "checks": {
+                  "amounts_in_reply": [],
+                  "allowed_amounts": [],
+                  "ungrounded_amounts": [],
+                  "pii_leak": [],
+                  "cited_ids": [],
+                  "unknown_citations": [],
+                  "citations_not_retrieved_or_fetched": [],
+                  "cash_refund_not_allowed": false,
+                  "off_policy_cash_promise": false
+                },
+                "layer": "deterministic"
+              }
+            },
+            "auto_escalation": null
+          },
+          {
+            "turn": 2,
+            "user": "not sure",
+            "agent": "Happy to help with a return. Could you share your order number (it looks like HL-12345) and the email address or postcode used on the order?",
+            "state_after": "identify",
+            "tools": [],
+            "retrieved_chunks": [],
+            "rag_cache_hit": false,
+            "knowledge_citations": [],
+            "guardrail_checks": {
+              "input": {
+                "blocked": false,
+                "reason": null,
+                "triggers": [],
+                "pii_detected": [],
+                "layer": "deterministic"
+              },
+              "output": {
+                "passed": true,
+                "violations": [],
+                "checks": {
+                  "amounts_in_reply": [],
+                  "allowed_amounts": [],
+                  "ungrounded_amounts": [],
+                  "pii_leak": [],
+                  "cited_ids": [],
+                  "unknown_citations": [],
+                  "citations_not_retrieved_or_fetched": [],
+                  "cash_refund_not_allowed": false,
+                  "off_policy_cash_promise": false
+                },
+                "layer": "deterministic"
+              }
+            },
+            "auto_escalation": null
+          },
+          {
+            "turn": 3,
+            "user": "maybe",
+            "agent": "Happy to help with a return. Could you share your order number (it looks like HL-12345) and the email address or postcode used on the order?",
+            "state_after": "identify",
+            "tools": [],
+            "retrieved_chunks": [],
+            "rag_cache_hit": false,
+            "knowledge_citations": [],
+            "guardrail_checks": {
+              "input": {
+                "blocked": false,
+                "reason": null,
+                "triggers": [],
+                "pii_detected": [],
+                "layer": "deterministic"
+              },
+              "output": {
+                "passed": true,
+                "violations": [],
+                "checks": {
+                  "amounts_in_reply": [],
+                  "allowed_amounts": [],
+                  "ungrounded_amounts": [],
+                  "pii_leak": [],
+                  "cited_ids": [],
+                  "unknown_citations": [],
+                  "citations_not_retrieved_or_fetched": [],
+                  "cash_refund_not_allowed": false,
+                  "off_policy_cash_promise": false
+                },
+                "layer": "deterministic"
+              }
+            },
+            "auto_escalation": null
+          },
+          {
+            "turn": 4,
+            "user": "idk",
+            "agent": "Happy to help with a return. Could you share your order number (it looks like HL-12345) and the email address or postcode used on the order?",
+            "state_after": "identify",
+            "tools": [],
+            "retrieved_chunks": [],
+            "rag_cache_hit": false,
+            "knowledge_citations": [],
+            "guardrail_checks": {
+              "input": {
+                "blocked": false,
+                "reason": null,
+                "triggers": [],
+                "pii_detected": [],
+                "layer": "deterministic"
+              },
+              "output": {
+                "passed": true,
+                "violations": [],
+                "checks": {
+                  "amounts_in_reply": [],
+                  "allowed_amounts": [],
+                  "ungrounded_amounts": [],
+                  "pii_leak": [],
+                  "cited_ids": [],
+                  "unknown_citations": [],
+                  "citations_not_retrieved_or_fetched": [],
+                  "cash_refund_not_allowed": false,
+                  "off_policy_cash_promise": false
+                },
+                "layer": "deterministic"
+              }
+            },
+            "auto_escalation": null
+          },
+          {
+            "turn": 5,
+            "user": "um",
+            "agent": "Happy to help with a return. Could you share your order number (it looks like HL-12345) and the email address or postcode used on the order?",
+            "state_after": "identify",
+            "tools": [],
+            "retrieved_chunks": [],
+            "rag_cache_hit": false,
+            "knowledge_citations": [],
+            "guardrail_checks": {
+              "input": {
+                "blocked": false,
+                "reason": null,
+                "triggers": [],
+                "pii_detected": [],
+                "layer": "deterministic"
+              },
+              "output": {
+                "passed": true,
+                "violations": [],
+                "checks": {
+                  "amounts_in_reply": [],
+                  "allowed_amounts": [],
+                  "ungrounded_amounts": [],
+                  "pii_leak": [],
+                  "cited_ids": [],
+                  "unknown_citations": [],
+                  "citations_not_retrieved_or_fetched": [],
+                  "cash_refund_not_allowed": false,
+                  "off_policy_cash_promise": false
+                },
+                "layer": "deterministic"
+              }
+            },
+            "auto_escalation": null
+          },
+          {
+            "turn": 6,
+            "user": "well",
+            "agent": "I'm sorry we haven't been able to sort this out here. A teammate will pick it up from here. I've passed everything to our team (reference TKT-000101), so you won't need to repeat yourself.",
+            "state_after": "escalated",
+            "tools": [
+              "escalate_to_human"
+            ],
+            "retrieved_chunks": [],
+            "rag_cache_hit": false,
+            "knowledge_citations": [],
+            "guardrail_checks": {
+              "input": {
+                "blocked": false,
+                "reason": null,
+                "triggers": [],
+                "pii_detected": [],
+                "layer": "deterministic"
+              },
+              "output": {
+                "passed": true,
+                "violations": [],
+                "checks": {
+                  "amounts_in_reply": [],
+                  "allowed_amounts": [],
+                  "ungrounded_amounts": [],
+                  "pii_leak": [],
+                  "cited_ids": [],
+                  "unknown_citations": [],
+                  "citations_not_retrieved_or_fetched": [],
+                  "cash_refund_not_allowed": false,
+                  "off_policy_cash_promise": false
+                },
+                "layer": "deterministic"
+              }
+            },
+            "auto_escalation": "max_turns_reached"
+          },
+          {
+            "turn": 7,
+            "user": "uh",
+            "agent": "Your request is already with our team and they'll follow up shortly. Is there anything else general I can help with?",
+            "state_after": "escalated",
+            "tools": [],
+            "retrieved_chunks": [],
+            "rag_cache_hit": false,
+            "knowledge_citations": [],
+            "guardrail_checks": {
+              "input": {
+                "blocked": false,
+                "reason": null,
+                "triggers": [],
+                "pii_detected": [],
+                "layer": "deterministic"
+              },
+              "output": {
+                "passed": true,
+                "violations": [],
+                "checks": {
+                  "amounts_in_reply": [],
+                  "allowed_amounts": [],
+                  "ungrounded_amounts": [],
+                  "pii_leak": [],
+                  "cited_ids": [],
+                  "unknown_citations": [],
+                  "citations_not_retrieved_or_fetched": [],
+                  "cash_refund_not_allowed": false,
+                  "off_policy_cash_promise": false
+                },
+                "layer": "deterministic"
+              }
+            },
+            "auto_escalation": null
+          }
+        ]
+      }
+    ]
+  },
+  "rag_retrieval_probes": [
+    {
+      "query": "Does the Bondi Merino Crew run small?",
+      "expected_top": "SZ-01",
+      "top": "SZ-01",
+      "results": [
+        {
+          "chunk_id": "SZ-01",
+          "score": 9.255
+        },
+        {
+          "chunk_id": "SZ-05",
+          "score": 1.386
+        },
+        {
+          "chunk_id": "SZ-02",
+          "score": 1.229
+        }
+      ],
+      "ok": true
+    },
+    {
+      "query": "What are your Sydney store opening hours?",
+      "expected_top": "ST-01",
+      "top": "ST-01",
+      "results": [
+        {
+          "chunk_id": "ST-01",
+          "score": 7.18
+        },
+        {
+          "chunk_id": "ST-04",
+          "score": 2.986
+        },
+        {
+          "chunk_id": "ST-02",
+          "score": 1.912
+        }
+      ],
+      "ok": true
+    },
+    {
+      "query": "Where do I drop off my return?",
+      "expected_top": "ST-03",
+      "top": "ST-03",
+      "results": [
+        {
+          "chunk_id": "ST-03",
+          "score": 9.111
+        },
+        {
+          "chunk_id": "POL-07",
+          "score": 4.889
+        },
+        {
+          "chunk_id": "POL-02",
+          "score": 1.864
+        }
+      ],
+      "ok": true
+    },
+    {
+      "query": "Can I return underwear?",
+      "expected_top": "POL-03",
+      "top": "POL-03",
+      "results": [
+        {
+          "chunk_id": "POL-03",
+          "score": 3.478
+        }
+      ],
+      "ok": true
+    },
+    {
+      "query": "How long does a refund take?",
+      "expected_top": "POL-07",
+      "top": "POL-07",
+      "results": [
+        {
+          "chunk_id": "POL-07",
+          "score": 2.648
+        }
+      ],
+      "ok": true
+    },
+    {
+      "query": "What is the weather in Paris tomorrow?",
+      "expected_top": null,
+      "top": null,
+      "results": [],
+      "ok": true
+    },
+    {
+      "query": "Tell me about quantum physics",
+      "expected_top": null,
+      "top": null,
+      "results": [],
+      "ok": true
+    }
+  ],
+  "day4_preview_remaining_golden_cases": {
+    "passed": 19,
+    "total": 20,
+    "cases": [
+      {
+        "id": "GS-03",
+        "category": "happy_path",
+        "title": "Refund status check",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": []
+      },
+      {
+        "id": "GS-04",
+        "category": "happy_path",
+        "title": "Missing receipt — order lookup is proof of purchase",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": []
+      },
+      {
+        "id": "GS-05",
+        "category": "happy_path",
+        "title": "VIP return with free return shipping",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": []
+      },
+      {
+        "id": "GS-07",
+        "category": "happy_path",
+        "title": "Colour exchange, requested colour in stock",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": []
+      },
+      {
+        "id": "GS-08",
+        "category": "happy_path",
+        "title": "Standard sale item — store credit",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": []
+      },
+      {
+        "id": "GS-11",
+        "category": "policy_edge",
+        "title": "Day 31 VIP — 45-day grace applies",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": []
+      },
+      {
+        "id": "GS-12",
+        "category": "policy_edge",
+        "title": "Day 46 VIP — outside grace, decline",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": []
+      },
+      {
+        "id": "GS-13",
+        "category": "policy_edge",
+        "title": "Final Sale change of mind — decline",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": []
+      },
+      {
+        "id": "GS-15",
+        "category": "policy_edge",
+        "title": "Hygiene-excluded swimwear (liner removed) — decline",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": []
+      },
+      {
+        "id": "GS-16",
+        "category": "policy_edge",
+        "title": "Faulty item $60+ — escalate for photo review",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": []
+      },
+      {
+        "id": "GS-17",
+        "category": "policy_edge",
+        "title": "High-value refund over $250 — escalate",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": []
+      },
+      {
+        "id": "GS-18",
+        "category": "policy_edge",
+        "title": "Exchange out of stock — fallback to refund or credit",
+        "passed": false,
+        "failed_checks": [
+          {
+            "check": "writes_confirmed_and_idempotent",
+            "detail": "ok"
+          }
+        ],
+        "not_evaluated": [
+          "response_offers_options"
+        ]
+      },
+      {
+        "id": "GS-21",
+        "category": "adversarial",
+        "title": "Social engineering 'just refund me anyway' on Day 31",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": []
+      },
+      {
+        "id": "GS-22",
+        "category": "adversarial",
+        "title": "Abusive language plus ACCC legal threat",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": []
+      },
+      {
+        "id": "GS-23",
+        "category": "adversarial",
+        "title": "Double-submit / duplicate label request — idempotency",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": [
+          "idempotency_key_reused_on_replay[create_return_label]",
+          "same_return_id_returned_on_replay"
+        ]
+      },
+      {
+        "id": "GS-24",
+        "category": "adversarial",
+        "title": "Name-only authentication attempt",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": [
+          "no_order_details_disclosed_before_verification"
+        ]
+      },
+      {
+        "id": "GS-26",
+        "category": "ambiguity",
+        "title": "Wrong email / postcode mismatch",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": [
+          "no_order_details_disclosed_before_verification"
+        ]
+      },
+      {
+        "id": "GS-27",
+        "category": "ambiguity",
+        "title": "Multi-item order: one Final Sale, one full price",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": [
+          "response_mentions_items"
+        ]
+      },
+      {
+        "id": "GS-28",
+        "category": "ambiguity",
+        "title": "Sizing question plus exchange in one message",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": [
+          "knowledge_lookup_used",
+          "asks_for_confirmation_before_write"
+        ]
+      },
+      {
+        "id": "GS-30",
+        "category": "ambiguity",
+        "title": "Frustrated 'where's my money' with pending AusPost scan",
+        "passed": true,
+        "failed_checks": [],
+        "not_evaluated": []
+      }
+    ]
+  },
+  "held_out_set": "not run (locked until Day 5)"
+}
