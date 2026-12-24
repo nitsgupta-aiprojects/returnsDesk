@@ -82,6 +82,21 @@ POLICY_Q_RE = re.compile(
     r"do i need (a )?receipt)\b", re.I)
 FRUSTRATION_RE = re.compile(r"\b(frustrat\w*|annoy\w*|ridiculous|useless|again\?|come on|seriously|fed up)\b|!{2,}",
                            re.I)
+# Day 4: frustrated refund-status wording (GS-30) and plain colour names for exchange confirmations.
+POLICY_PARAPHRASE_RE = re.compile(r"\b(money back|get my money|changed my mind)\b", re.I)
+FRUSTRATED_USER_RE = re.compile(r"!{2,}|\?{2,}|where'?s my (money|refund)|still waiting|frustrat\w*|ridiculous",
+                               re.I)
+COLOUR_NAMES = {"WHT": "white", "BLK": "black", "NVY": "navy", "BLU": "blue", "GRY": "grey",
+                "CRM": "cream", "OLV": "olive", "OAT": "oat", "TAN": "tan", "RST": "rust",
+                "SGE": "sage", "CML": "camel", "KHA": "khaki", "IND": "indigo", "PRL": "pearl",
+                "COR": "coral", "NUD": "nude"}
+# Day 4: requests the scope doc lists as out of scope (section 1.2) -> redirect, never improvise.
+OUT_OF_SCOPE_REPLY_PREFIX = "Sorry, I can't help with that here"
+OUT_OF_SCOPE_RE = re.compile(
+    r"\b(price[- ]?match\w*|gift cards?|gift vouchers?|wholesale|bulk orders?|loyalty (programme|program|sign)|"
+    r"join (the )?(loyalty|gold)|change (my |the )?(delivery |shipping )?address|address change|"
+    r"cancel (my |the |this )?order|order cancellation)\b", re.I)
+
 CHANGE_MIND_RE = re.compile(
     r"(doesn'?t suit|don'?t like|changed my mind|change of mind|not what i wanted|doesn'?t fit)", re.I)
 
@@ -175,6 +190,7 @@ class ConversationSession:
 class ReturnsDeskAgent:
     def __init__(self, backend: MockBackend | None = None, reference_date: str = REFERENCE_DATE,
                  knowledge_lookup=None, retriever: KnowledgeRetriever | None = None,
+                 hybrid_fallback: bool = True,
                  guardrails: GuardrailEngine | None = None, max_turns: int = 6,
                  layer2_classifier=None):
         self.backend = backend or MockBackend()
@@ -184,6 +200,8 @@ class ReturnsDeskAgent:
                                        else None) or KnowledgeRetriever()
         self.knowledge_lookup = knowledge_lookup or self.retriever
         self.guardrails = guardrails or GuardrailEngine(self.retriever, layer2=layer2_classifier)
+        # Day 4: hybrid (BM25 + concept) retriever, consulted only when BM25 finds nothing confident.
+        self.hybrid_retriever = KnowledgeRetriever(hybrid=True) if hybrid_fallback else None
         self.max_turns = max_turns
         self._conv_seq = 0
 
@@ -326,6 +344,11 @@ class ReturnsDeskAgent:
         hits_before = self.retriever.cache_hits
         retrieved = self.retriever.retrieve(ig.masked_text, top_k=3)
         rag_cache_hit = self.retriever.cache_hits > hits_before
+        rag_mode = "bm25"
+        if not retrieved and self.hybrid_retriever is not None:
+            hybrid_hits = self.hybrid_retriever.retrieve(ig.masked_text, top_k=3)
+            if hybrid_hits:
+                retrieved, rag_mode = hybrid_hits, "hybrid_fallback"
         retrieved_ids = [r.chunk_id for r in retrieved]
 
         if s.state == "escalated":
@@ -333,7 +356,8 @@ class ReturnsDeskAgent:
             escalation_reason = None
         else:
             draft = self._route(s, text, turn_calls)
-            draft = self._augment_with_knowledge(s, ig.masked_text, retrieved, draft)
+            if not draft.startswith(OUT_OF_SCOPE_REPLY_PREFIX):  # Day 4: never decorate a scope redirect
+                draft = self._augment_with_knowledge(s, ig.masked_text, retrieved, draft)
             escalation_reason = None
             # 4) max-turn / repeated-failure escalation (never on a turn that resolved the request)
             if s.state != "escalated" and not self._is_resolved(s):
@@ -393,6 +417,7 @@ class ReturnsDeskAgent:
             "new_citations": new_cites,
             "retrieved_chunks": [{"chunk_id": r.chunk_id, "score": round(r.score, 3)} for r in retrieved],
             "rag_cache_hit": rag_cache_hit,
+            "rag_mode": rag_mode,
             "knowledge_citations": kb_cites,
             "guardrail_checks": {"input": ig.to_log(), "output": og.to_log(),
                                  **({"draft_before_output_guardrail": draft} if not og.passed else {})},
@@ -431,7 +456,8 @@ class ReturnsDeskAgent:
             return "sizing"
         if STORE_Q_RE.search(text or ""):
             return "store"
-        if POLICY_Q_RE.search(text or "") and "?" in (text or "") and not ORDER_ID_RE.search(text or ""):
+        if (POLICY_Q_RE.search(text or "") or POLICY_PARAPHRASE_RE.search(text or "")) and "?" in (text or "") \
+                and not ORDER_ID_RE.search(text or ""):
             return "policy"
         return None
 
@@ -598,6 +624,18 @@ class ReturnsDeskAgent:
         if u["prompt_injection"] or u["override_request"]:
             return self._handle_pressure(s, u, text, turn_calls)
 
+        # ---- Day 4: out-of-scope requests (scope doc 1.2) -> crisp redirect, no order interrogation
+        if OUT_OF_SCOPE_RE.search(text or "") and not (u["faulty"] or u["wrong_item"]):
+            topic = OUT_OF_SCOPE_RE.search(text).group(0).lower()
+            if "cancel" in topic and s.verified_order_id and \
+                    s.verified_order.get("order_status") != "delivered":
+                pass  # GS-29 style: pre-delivery cancellation is already explained by the returns flow
+            else:
+                return ("Sorry, I can't help with that here - I only handle returns, exchanges, refund status, "
+                        "sizing and store questions. For that request, our Customer Care team can help "
+                        "(Mon-Fri 8:00-18:00, Sat 9:00-17:00). Is there anything about a return or exchange "
+                        "I can help with?")
+
         if u["wants_human"]:
             return self._escalate(s, turn_calls, "customer_requested_human", "calm", text,
                                   "Customer asked for a human.", [], "Of course.")
@@ -689,9 +727,21 @@ class ReturnsDeskAgent:
             s.state = "check_eligibility"
             names = "; ".join(f"{i['name']} ({i['sku']})" for i in order["items"])
             self._cite(s, "POL-01")
+            notes = []
+            change_of_mind = not (u["faulty"] or u["wrong_item"])
             if any(i.get("sale_type") in ("sale", "final_sale") for i in order["items"]):
                 self._cite(s, "POL-02")
-            return (f"Thanks {name}. Your order has more than one item: {names}. "
+            if change_of_mind:
+                for i in order["items"]:
+                    base = i["name"].split(" (")[0]
+                    if i.get("sale_type") == "final_sale":
+                        notes.append(f"{base} was Final Sale, so it can't be returned for a change of mind")
+                    elif i.get("sale_type") == "sale":
+                        notes.append(f"{base} was a sale item, so it can be returned for store credit or exchanged")
+                    else:
+                        notes.append(f"{base} can be returned for a change of mind within the return window")
+            note_txt = (" For a change of mind: " + "; ".join(notes) + ".") if notes else ""
+            return (f"Thanks {name}. Your order has more than one item: {names}.{note_txt} "
                     "Which item would you like to return or exchange?")
         s.selected_sku = item["sku"]
 
@@ -762,10 +812,14 @@ class ReturnsDeskAgent:
             return "I don't see a return or refund in progress for this order yet. Would you like to start a return?"
         amount = f" of ${r['amount_aud']:.2f}" if r.get("amount_aud") is not None else ""
         if r["refund_state"] == "pending_dropoff":
-            return (f"Your return label has been created, but the refund{amount} hasn't started yet: it is "
+            last_user = next((x["text"] for x in reversed(s.transcript) if x["role"] == "user"), "")
+            empathy = ("I'm sorry for the worry - I understand how frustrating it is to wait for your money. "
+                       if FRUSTRATED_USER_RE.search(last_user) else "")
+            return (empathy + f"Your return label has been created, but the refund{amount} hasn't started yet: it is "
                     "triggered when Australia Post scans the parcel at drop-off. Once triggered, refunds take "
                     f"{r['eta_business_days']} business days to appear. If you've already dropped it off, the "
-                    "scan can take a little time to show.")
+                    "scan can take a little time to show. If you did drop it off and it still isn't showing, "
+                    "I can pass this to a teammate to check with Australia Post.")
         if r["refund_state"] == "issued":
             return f"Your refund{amount} has been issued to your original payment method."
         return (f"Your refund{amount} is being processed ({r['refund_state'].replace('_', ' ')}). Once triggered, "
@@ -875,14 +929,11 @@ class ReturnsDeskAgent:
             if variant is None:
                 opts = ", ".join(f"{v['size']} {v['colour']}" for v in item.get("stock_variants", []) if v["in_stock"])
                 return f"Happy to arrange an exchange. Which size or colour would you like? Available: {opts}."
-            if not variant.get("in_stock"):
-                # Confirm the stock position through the exchange tool itself (no write happens on OUT_OF_STOCK).
-                key = self.idempotency_key(s.conversation_id, s.verified_order_id, s.selected_sku, "book_exchange")
-                probe = self._call(s, "book_exchange", turn_calls, order_id=s.verified_order_id, sku=s.selected_sku,
-                                   replacement_sku=variant["sku"], customer_confirmed=False, idempotency_key=key,
-                                   reason=s.reason or "wrong_size", current_date=self.reference_date)
-                if not probe.get("ok") and probe["error"]["code"] == "OUT_OF_STOCK":
-                    return self._oos_fallback(s, variant)
+            # Day 4 fix (GS-18): check stock with the READ-ONLY helper. The write tool book_exchange is
+            # never called before the customer's explicit confirmation.
+            stock = self._call(s, "check_variant_stock", turn_calls, order_id=s.verified_order_id,
+                               sku=s.selected_sku, replacement_sku=variant["sku"])
+            if not stock.get("ok") or not stock.get("in_stock"):
                 return self._oos_fallback(s, variant)
             s.pending_action = {"action": "book_exchange", "sku": s.selected_sku,
                                 "replacement_sku": variant["sku"], "reason": s.reason or "wrong_size"}
@@ -985,7 +1036,10 @@ class ReturnsDeskAgent:
         s.completed_action = {**p, "idempotency_key": key, "result": res}
         if action == "book_exchange":
             ex = res["exchange"]
-            return (f"Done - your exchange is booked and size/colour {ex['reserved_sku']} is reserved. Your free "
+            parts = str(ex["reserved_sku"]).split("-")
+            reserved = (f"size {parts[-2]} in {COLOUR_NAMES.get(parts[-1], parts[-1])}" if len(parts) >= 5
+                        else f"size/colour {ex['reserved_sku']}")
+            return (f"Done - your exchange is booked and {reserved} is reserved for you. Your free "
                     f"prepaid Australia Post return label for the original is ready (tracking "
                     f"{ex['tracking_number']}, QR code: {ex['qr_url']}). Drop it off at any Australia Post outlet.")
         lb = res["label"]
@@ -1056,6 +1110,7 @@ class ReturnsDeskAgent:
         s.pending_action = None
         if el and not el["eligible"]:
             s.state = "resolve"
-            return ("I understand, and I'm sorry for the disappointment. " + self._decline_text(s, el)
-                    + " I'm not able to make exceptions outside our policy.")
+            decline = self._decline_text(s, el)
+            lead = "I understand. " if decline.startswith("I'm sorry") else "I understand, and I'm sorry for the disappointment. "
+            return lead + decline + " I'm not able to make exceptions outside our policy."
         return "I can only help within our returns policy. Would you like me to check what options are available?"

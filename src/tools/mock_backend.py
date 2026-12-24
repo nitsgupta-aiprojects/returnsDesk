@@ -585,6 +585,38 @@ class MockBackend:
             raise ToolTimeout(tool, committed=True)
         return res
 
+    # =============================================================== Day 4: read-only stock check
+    def check_variant_stock(self, order_id: str, sku: str, replacement_sku: str) -> dict:
+        """Read-only exchange stock lookup (Day 4). Never reserves stock or writes anything.
+
+        Lets the agent tell a customer *before* confirmation whether the requested size/colour is
+        available, so the write tool ``book_exchange`` is only ever called with
+        ``customer_confirmed=True`` after an explicit yes.
+        """
+        args = {"order_id": order_id, "sku": sku, "replacement_sku": replacement_sku}
+        order = self.orders.get(order_id)
+        item = self._find_item(order, sku) if order else None
+        if order_id not in self.verified_orders:
+            res = _err("ORDER_NOT_VERIFIED", "Order must be verified first (BND-05).")
+        elif item is None:
+            res = _err("ITEM_NOT_IN_ORDER", f"SKU {sku} is not in order {order_id}.")
+        else:
+            variant = next((v for v in item.get("stock_variants", []) if v["sku"] == replacement_sku), None)
+            if variant is None or not variant.get("in_stock"):
+                # Same policy marker the old OUT_OF_STOCK path set: an out-of-stock exchange fallback
+                # (POL-05) is not charged the change-of-mind postage fee. No customer record is written.
+                self.exchange_oos_fallback.add((order_id, sku))
+            res = {"ok": True, "replacement_sku": replacement_sku,
+                   "variant_exists": variant is not None,
+                   "in_stock": bool(variant and variant.get("in_stock")),
+                   "size": variant["size"] if variant else None,
+                   "colour": variant["colour"] if variant else None,
+                   "in_stock_alternatives": [v["sku"] for v in item.get("stock_variants", [])
+                                              if v.get("in_stock")],
+                   "read_only": True}
+        self._log("check_variant_stock", args, res)
+        return res
+
     # =============================================================== eval view
     def get_backend_state(self, order_id) -> dict:
         """Flat, eval-friendly view used to assert expected_backend_state."""

@@ -9,6 +9,13 @@ Chunks two Markdown knowledge sources into self-contained, citable cards:
   `ST-01..04` (stores / drop-off / care hours).  The source file uses the
   stable `SZ-*` / `ST-*` headings, so those exact IDs are kept.
 
+Day 4: optional hybrid mode (``hybrid=True``) blends the BM25 keyword score with a
+semantic concept score. Concepts are small groups of paraphrases (e.g. "how long do
+I have to send this back" ~ "30-day return window"). If a local embeddings cache
+(``src/rag/embeddings_cache.json`` with pre-computed chunk/query vectors) is present
+it is blended in too; none ships with the repo, so the default is concepts only.
+The default ``hybrid=False`` keeps the Day 3 BM25 behaviour byte-for-byte.
+
 Retrieval is a pure-Python BM25 ranker with a small domain synonym map, an IDF
 weighted query-coverage factor (so off-topic queries score low), a `min_score`
 confidence threshold (out-of-domain queries return `[]`) and a normalized-query
@@ -18,6 +25,7 @@ Standard library only, Python 3.10+.
 """
 from __future__ import annotations
 
+import json
 import math
 import re
 from dataclasses import dataclass, field
@@ -59,6 +67,64 @@ SYNONYMS = {
     "labels": "label", "qr": "label",
     "gold": "vip", "loyalty": "vip", "member": "vip", "members": "vip",
 }
+
+
+# ---------------------------------------------------------------- Day 4 concepts
+# Each concept is a set of phrases a customer might use for the same idea. Phrases are matched on
+# normalised text (lower-case, punctuation -> spaces). Used only by hybrid retrieval.
+CONCEPTS: dict[str, list[str]] = {
+    "return_window": ["how long", "how many days", "return window", "send back", "send it back",
+                      "send this back", "time limit", "deadline", "too late", "days do i have"],
+    "refund_money": ["money back", "get my money", "refund", "reimburse", "changed my mind",
+                     "change of mind", "my money"],
+    "receipt": ["receipt", "proof of purchase", "lost the receipt", "no receipt"],
+    "exchange": ["exchange", "swap", "different size", "different colour", "different color",
+                 "switch"],
+    "sizing": ["run small", "run big", "run large", "true to size", "sizing", "size guide", "fit"],
+    "store": ["store", "shop", "opening hours", "open", "in store", "address"],
+    "dropoff": ["drop off", "dropoff", "australia post", "auspost", "post office", "parcel locker"],
+    "refund_timing": ["refund take", "when will i get", "how long does a refund", "refund arrive",
+                      "how long do refunds"],
+}
+# Which chunk is the authoritative answer for each concept (used to break ties in hybrid mode).
+CONCEPT_ANCHORS: dict[str, set[str]] = {
+    "return_window": {"POL-01"},
+    "refund_money": {"POL-01"},
+    "receipt": {"EXC-03"},
+    "exchange": {"POL-05", "SZ-05"},
+    "sizing": {"SZ-01"},
+    "store": {"ST-01"},
+    "dropoff": {"ST-03"},
+    "refund_timing": {"POL-07"},
+}
+# "how long does a refund take" is about timing, not the return window.
+REFUND_TIMING_RE = re.compile(r"refunds?\b.*\b(take|arrive|appear|show)|when will .*refund", re.I)
+
+
+def _norm_phrase_text(text: str) -> str:
+    return " " + re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", (text or "").lower())).strip() + " "
+
+
+def concepts_in(text: str) -> set[str]:
+    norm = _norm_phrase_text(text)
+    found = {name for name, phrases in CONCEPTS.items()
+             if any(_norm_phrase_text(p) in norm for p in phrases)}
+    if REFUND_TIMING_RE.search(text or ""):
+        found.discard("return_window")
+        found.add("refund_timing")
+    return found
+
+
+def cosine(a: list[float], b: list[float]) -> float:
+    if not a or not b or len(a) != len(b):
+        return 0.0
+    dot = sum(x * y for x, y in zip(a, b))
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    return dot / (na * nb) if na and nb else 0.0
+
+
+EMBEDDINGS_CACHE_PATH = ROOT / "src" / "rag" / "embeddings_cache.json"
 
 
 def _stem(tok: str) -> str:
@@ -140,10 +206,21 @@ class KnowledgeRetriever:
     """BM25 retriever over the cited policy + sizing/store chunks, with a query cache."""
 
     def __init__(self, policy_path: Path | str = POLICY_PATH, kb_path: Path | str = KB_PATH,
-                 min_score: float = 1.2, k1: float = 1.5, b: float = 0.75):
+                 min_score: float = 1.2, k1: float = 1.5, b: float = 0.75, hybrid: bool = False,
+                 embeddings_cache: Path | str | None = EMBEDDINGS_CACHE_PATH,
+                 semantic_weight: float = 0.5):
         self.policy_path = Path(policy_path)
         self.kb_path = Path(kb_path)
         self.min_score = min_score
+        self.hybrid = hybrid
+        self.semantic_weight = semantic_weight
+        self._embeddings: dict = {}
+        if hybrid and embeddings_cache and Path(embeddings_cache).exists():
+            try:
+                self._embeddings = json.loads(Path(embeddings_cache).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                self._embeddings = {}
+        self._concepts: dict[str, set[str]] = {}
         self.k1, self.b = k1, b
         self.chunks: list[Chunk] = (
             _parse_markdown(self.policy_path, "docs/scope-and-policy-v1.md")
@@ -158,6 +235,8 @@ class KnowledgeRetriever:
         for c in self.chunks:
             for t in set(c.tokens):
                 self._df[t] = self._df.get(t, 0) + 1
+        for c in self.chunks:
+            self._concepts[c.chunk_id] = concepts_in(c.title + " " + c.text)
         self._cache: dict[tuple, list[RetrievedChunk]] = {}
         self.cache_hits = 0
         self.cache_misses = 0
@@ -188,6 +267,20 @@ class KnowledgeRetriever:
                 out.append(c)
         return out
 
+    # ------------------------------------------------------------ Day 4 semantic score
+    def _semantic(self, query: str, c: Chunk) -> float:
+        """Concept-overlap score in [0, 1]; blended with cosine if a local embeddings cache exists."""
+        q_con = concepts_in(query)
+        c_con = self._concepts.get(c.chunk_id, set())
+        concept = (len(q_con & c_con) / len(q_con)) if q_con else 0.0
+        chunks_emb = self._embeddings.get("chunks", {}) if self._embeddings else {}
+        queries_emb = self._embeddings.get("queries", {}) if self._embeddings else {}
+        qv = queries_emb.get(normalize_query(query))
+        cv = chunks_emb.get(c.chunk_id)
+        if qv and cv:
+            return 0.5 * concept + 0.5 * max(0.0, cosine(qv, cv))
+        return concept
+
     # ------------------------------------------------------------ scoring
     def _idf(self, term: str) -> float:
         df = self._df.get(term, 0)
@@ -214,7 +307,7 @@ class KnowledgeRetriever:
                  min_score: float | None = None, prefixes: tuple | None = None) -> list[RetrievedChunk]:
         """Return up to `top_k` confident chunks. Out-of-domain queries return `[]`."""
         threshold = self.min_score if min_score is None else min_score
-        key = (normalize_query(query), top_k, include_internal, threshold, prefixes)
+        key = (normalize_query(query), top_k, include_internal, threshold, prefixes, self.hybrid)
         self.queries += 1
         if key in self._cache:
             self.cache_hits += 1
@@ -225,6 +318,14 @@ class KnowledgeRetriever:
         results: list[RetrievedChunk] = []
         if q_terms:
             # coverage: share of the query's IDF mass that the chunk matches (unknown terms count fully)
+            # Hybrid: add concept phrases' tokens to the keyword query so paraphrases can match.
+            sem_terms = list(q_terms)
+            q_concepts = concepts_in(query) if self.hybrid else set()
+            if self.hybrid and q_concepts:
+                for cname in sorted(q_concepts):
+                    for phrase in CONCEPTS[cname]:
+                        sem_terms.extend(tokenize(phrase))
+                sem_terms = list(dict.fromkeys(sem_terms))
             weights = {q: (self._idf(q) if q in self._df else math.log(1 + (self._n + 0.5) / 0.5)) for q in q_terms}
             total_w = sum(weights.values()) or 1.0
             scored = []
@@ -233,12 +334,26 @@ class KnowledgeRetriever:
                     continue
                 if prefixes and not c.chunk_id.startswith(tuple(prefixes)):
                     continue
-                bm = self._bm25(q_terms, c)
-                if bm <= 0:
+                bm = self._bm25(sem_terms if self.hybrid else q_terms, c)
+                sem = self._semantic(query, c) if self.hybrid else 0.0
+                if bm <= 0 and sem <= 0:
                     continue
                 matched = sum(w for q, w in weights.items() if q in c.tokens)
                 coverage = matched / total_w
-                scored.append((bm * (0.35 + 0.65 * coverage), c))
+                score = bm * (0.35 + 0.65 * coverage)
+                if self.hybrid and sem > 0 and (q_concepts & self._concepts.get(c.chunk_id, set())
+                                                or any(c.chunk_id in CONCEPT_ANCHORS.get(q, set())
+                                                       for q in q_concepts)):
+                    # semantic evidence counts only when the query and chunk share a concept, so
+                    # off-topic queries still fall under min_score and return [].
+                    score += self.semantic_weight * sem * 4.0
+                    if any(c.chunk_id in CONCEPT_ANCHORS.get(q, set()) for q in q_concepts):
+                        score += 1.5  # prefer the authoritative chunk for the concept
+                    if bm <= 0:
+                        score = max(score, self.semantic_weight * sem * 4.0)
+                if score <= 0:
+                    continue
+                scored.append((score, c))
             scored.sort(key=lambda x: (-x[0], x[1].chunk_id))
             for sc, c in scored[:top_k]:
                 if sc >= threshold:

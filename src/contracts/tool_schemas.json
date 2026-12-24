@@ -790,6 +790,111 @@
       "degradation": "One retry; on second failure, do not speculate about refund timing beyond POL-07 general policy, and offer a handoff."
     },
     {
+      "name": "check_variant_stock",
+      "kind": "read",
+      "description": "Day 4 read-only stock lookup for an exchange replacement variant. Never reserves stock or writes customer records. The agent uses it before asking for confirmation so book_exchange is only called with customer_confirmed: true. When the variant is out of stock it records the POL-05 out-of-stock exchange fallback so the later refund/store-credit label is not charged change-of-mind postage.",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order_id",
+          "sku",
+          "replacement_sku"
+        ],
+        "properties": {
+          "order_id": {
+            "$ref": "#/common_definitions/order_id"
+          },
+          "sku": {
+            "$ref": "#/common_definitions/sku"
+          },
+          "replacement_sku": {
+            "type": "string",
+            "description": "Variant the customer wants for the exchange."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "replacement_sku": {
+            "type": "string"
+          },
+          "variant_exists": {
+            "type": "boolean"
+          },
+          "in_stock": {
+            "type": "boolean"
+          },
+          "size": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "colour": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "in_stock_alternatives": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "read_only": {
+            "type": "boolean",
+            "const": true
+          },
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message",
+              "retryable"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "ORDER_NOT_VERIFIED",
+                  "ITEM_NOT_IN_ORDER"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "code": "ORDER_NOT_VERIFIED",
+          "retryable": false,
+          "agent_behaviour": "Go back to verify_order (BND-05)."
+        },
+        {
+          "code": "ITEM_NOT_IN_ORDER",
+          "retryable": false,
+          "agent_behaviour": "Ask the customer which item from the verified order they mean."
+        }
+      ],
+      "timeout_ms": 1500,
+      "degradation": "Local read; if unavailable, do not guess stock and do not call book_exchange before confirmation."
+    },
+    {
       "name": "book_exchange",
       "kind": "write",
       "description": "Reserve a replacement size/colour SKU and generate a free prepaid return label for the original item. Requires idempotency_key and customer_confirmed: true.",
