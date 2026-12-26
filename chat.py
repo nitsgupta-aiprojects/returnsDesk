@@ -1,4 +1,4 @@
-"""Interactive CLI chat for ReturnsDesk with live trace inspection.
+"""Interactive CLI chat for ReturnsDesk with live trace inspection (Day 5).
 
 Usage (from the returnsdesk folder):
     python chat.py
@@ -17,10 +17,10 @@ from src.tools.mock_backend import MockBackend
 
 SAMPLE_ORDERS = [
     ("HL-10001", "olivia.martin@example.com", "Standard return within 30 days ($89 shirt)"),
-    ("HL-10010", "liam.oconnor@example.com", "Day 31 standard customer (outside 30-day window)"),
-    ("HL-10011", "priya.nair@example.com", "Day 31 VIP customer (45-day grace window EXC-01)"),
-    ("HL-10014", "chloe.tan@example.com", "Faulty Final Sale item $49.50 (ACL + <$60 fast-track)"),
-    ("HL-10016", "ethan.brooks@example.com", "Faulty item $179 (ACL, >=$60 -> photo escalation)"),
+    ("HL-10010", "lucas.king@example.com", "Day 31 standard customer (outside 30-day window)"),
+    ("HL-10011", "grace.wright@example.com", "Day 31 VIP customer (45-day grace window EXC-01)"),
+    ("HL-10014", "ethan.adams@example.com", "Faulty Final Sale item $49.50 (ACL + <$60 fast-track)"),
+    ("HL-10016", "leo.nelson@example.com", "Faulty item $179 (ACL, >=$60 -> photo escalation)"),
 ]
 
 
@@ -29,9 +29,9 @@ def main() -> None:
     agent = ReturnsDeskAgent(backend)
     session = agent.new_session("live-cli-session")
 
-    print("=" * 68)
-    print("  Harbour & Loom — ReturnsDesk Live Interactive Chat (Day 3 Build)")
-    print("=" * 68)
+    print("=" * 72)
+    print("  Harbour & Loom — ReturnsDesk Live Interactive Chat (Day 5 Build)")
+    print("=" * 72)
     print("Commands:  /orders (sample test orders)  |  /reset (new chat)  |  /quit")
     print("Tip: Try pasting a fake card like 4111-1111-1111-1111 to see guardrails!\n")
 
@@ -72,12 +72,24 @@ def main() -> None:
         citations = log.get("policy_citations", [])
         in_guard = log.get("guardrail_checks", {}).get("input", {})
         out_guard = log.get("guardrail_checks", {}).get("output", {})
+        router = log.get("router", {})
+        tb = log.get("token_budget", {})
 
         print("  --- Live Trace ---")
         print(f"  State:      {log.get('state_before')} -> {log.get('state_after')}")
+        print(f"  Router:     {router.get('tier_name')} ({router.get('model_label')}) | ~{router.get('estimated_latency_ms')}ms")
+        print(
+            f"  Tokens/Cost:{tb.get('turn_total_tokens')} tok this turn "
+            f"(cum {tb.get('cumulative_tokens')}/{tb.get('max_conversation_tokens')}, "
+            f"prompt_cache={tb.get('prompt_cache_hit')}, rag_cache={tb.get('rag_cache_hit')}) | "
+            f"A${tb.get('cumulative_cost_aud', 0):.5f} (US${tb.get('cumulative_cost_usd', 0):.5f})"
+        )
+        print(f"  Reasoning:  {log.get('reasoning_summary')}")
         print(f"  Tools:      {tools if tools else 'none'}")
         print(f"  RAG chunks: {chunks if chunks else 'none'} (cache_hit={log.get('rag_cache_hit', False)})")
         print(f"  Citations:  {citations if citations else 'none'}")
+        if log.get("implicit_signals"):
+            print(f"  Feedback:   Implicit signals detected: {log.get('implicit_signals')}")
         if in_guard.get("triggers"):
             print(f"  Input Guard:  TRIGGERED {in_guard.get('triggers')} (masked in log)")
         if not out_guard.get("passed", True):

@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Harbour &amp; Loom — ReturnsDesk Live Demo &amp; Trace Viewer</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a2f;
+      --panel-2: #18233e;
+      --border: #253457;
+      --text: #e8eefc;
+      --muted: #93a4c8;
+      --accent: #4f8cff;
+      --accent-soft: rgba(79, 140, 255, 0.16);
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+    [data-theme="light"] {
+      --bg: #f4f6fb;
+      --panel: #ffffff;
+      --panel-2: #f8fafc;
+      --border: #dbe3f0;
+      --text: #0f172a;
+      --muted: #5b6b86;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.10);
+      --green: #16a34a;
+      --amber: #d97706;
+      --red: #dc2626;
+      --purple: #7c3aed;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between; padding: 12px 20px;
+      border-bottom: 1px solid var(--border); background: var(--panel);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+    .pill {
+      font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 600;
+      background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(79,140,255,0.3);
+    }
+    .header-actions { display: flex; gap: 8px; }
+    button {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    main {
+      flex: 1; display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; padding: 14px; min-height: 0;
+    }
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; overflow-y: auto; }
+    }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+    }
+    .card-header {
+      padding: 10px 14px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 13px;
+    }
+    .scenarios {
+      padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 6px;
+      background: var(--panel-2);
+    }
+    .chip {
+      font-size: 12px; padding: 5px 10px; border-radius: 999px; background: var(--panel);
+      border: 1px solid var(--border); cursor: pointer; color: var(--text);
+    }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+    .messages {
+      flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .msg {
+      max-width: 85%; padding: 10px 13px; border-radius: 12px; font-size: 14px; line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    .msg.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+    .msg.agent { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .composer {
+      display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); background: var(--panel);
+    }
+    .composer input {
+      flex: 1; background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 12px; font-size: 14px; outline: none;
+    }
+    .composer input:focus { border-color: var(--accent); }
+    .feedback-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 14px; border-top: 1px solid var(--border); background: var(--panel-2); font-size: 12px;
+    }
+    .trace-scroll { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .section {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px;
+    }
+    .section-title {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+      margin-bottom: 7px; font-weight: 700; display: flex; justify-content: space-between;
+    }
+    .states { display: flex; flex-wrap: wrap; gap: 6px; }
+    .state-pill {
+      font-size: 11px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted);
+    }
+    .state-pill.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+    .state-pill.escalated { background: var(--red); color: #fff; border-color: var(--red); font-weight: 600; }
+    .badge {
+      display: inline-block; font-size: 11px; padding: 3px 8px; border-radius: 6px; font-weight: 600; margin: 2px 4px 2px 0;
+    }
+    .b-tier1 { background: rgba(34, 197, 94, 0.16); color: var(--green); }
+    .b-tier2 { background: rgba(168, 85, 247, 0.18); color: var(--purple); }
+    .b-cite { background: var(--accent-soft); color: var(--accent); }
+    .b-warn { background: rgba(245, 158, 11, 0.18); color: var(--amber); }
+    .b-danger { background: rgba(239, 68, 68, 0.18); color: var(--red); }
+    .meter-bar { height: 7px; background: var(--border); border-radius: 999px; overflow: hidden; margin: 6px 0; }
+    .meter-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.25s ease; }
+    .kv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 12px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    pre {
+      margin: 6px 0 0; font-size: 11px; background: var(--bg); padding: 8px; border-radius: 6px;
+      overflow-x: auto; border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>Harbour &amp; Loom — ReturnsDesk</span>
+      <span class="pill">Day 5 Production Demo</span>
+    </div>
+    <div class="header-actions">
+      <button id="themeBtn" onclick="toggleTheme()">Light Mode</button>
+      <button onclick="resetChat()">New Session</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left Column: Chat -->
+    <section class="card">
+      <div class="card-header">
+        <span>Customer Chat</span>
+        <span class="muted" id="sessionLabel">Session: new</span>
+      </div>
+      <div class="scenarios" id="scenariosBar"></div>
+      <div class="messages" id="messages">
+        <div class="msg agent">Hi! Welcome to Harbour &amp; Loom ReturnsDesk. Pick a 1-click scenario above or type a message below to test returns, exchanges, policy FAQs, guardrails, and live observability.</div>
+      </div>
+      <div class="feedback-bar">
+        <span class="muted" id="feedbackStatus">Closed-Loop Feedback: rate this conversation</span>
+        <div style="display:flex; gap:6px;">
+          <button onclick="sendFeedback('up')">&#128077; Helpful</button>
+          <button onclick="sendFeedback('down')">&#128078; Flag for Golden Set</button>
+        </div>
+      </div>
+      <div class="composer">
+        <input id="msgInput" type="text" placeholder="Type a customer message (e.g., 'I want to return HL-10001')..." onkeydown="if(event.key==='Enter') sendMessage()" />
+        <button class="primary" onclick="sendMessage()">Send</button>
+      </div>
+    </section>
+
+    <!-- Right Column: Live Trace Viewer -->
+    <section class="card">
+      <div class="card-header">
+        <span>Live Agent Trace &amp; Observability</span>
+        <span class="muted" id="turnLatency">Waiting for turn...</span>
+      </div>
+      <div class="trace-scroll">
+        <div class="section">
+          <div class="section-title"><span>Journey State</span><span id="stateTransition">-</span></div>
+          <div class="states" id="statePills">
+            <span class="state-pill active" data-state="identify">identify</span>
+            <span class="state-pill" data-state="verify_order">verify_order</span>
+            <span class="state-pill" data-state="check_eligibility">check_eligibility</span>
+            <span class="state-pill" data-state="resolve">resolve</span>
+            <span class="state-pill" data-state="confirm">confirm</span>
+            <span class="state-pill" data-state="escalated">escalated</span>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title"><span>3-Tier LLM Router</span><span id="routerLatency">-</span></div>
+          <div id="routerBox" class="muted">Send a message to see Tier 1 Fast vs Tier 2 Frontier routing.</div>
+        </div>
+
+        <div class="section">
+          <div class="section-title"><span>Plain-English Reasoning Summary</span></div>
+          <div id="reasoningBox" class="muted">-</div>
+        </div>
+
+        <div class="section">
+          <div class="section-title"><span>Token Budget &amp; Cost (AUD / USD)</span><span id="cacheBadges"></span></div>
+          <div class="meter-bar"><div class="meter-fill" id="budgetFill"></div></div>
+          <div class="kv-grid" id="costGrid">
+            <div>Turn tokens: <b>0</b></div>
+            <div>Cumulative: <b>0 / 8000</b></div>
+            <div>Turn cost: <b>A$0.00000</b></div>
+            <div>Session cost: <b>A$0.00000</b></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title"><span>Policy Citations &amp; RAG</span><span id="ragMode">-</span></div>
+          <div id="citationsBox" class="muted">None yet</div>
+        </div>
+
+        <div class="section">
+          <div class="section-title"><span>Tool Calls &amp; Backend State</span></div>
+          <div id="toolsBox" class="muted">No tools called yet</div>
+        </div>
+
+        <div class="section">
+          <div class="section-title"><span>AU Privacy Act PII Scrubbing &amp; Closed-Loop Signals</span></div>
+          <div id="signalsBox" class="muted">No PII redactions or implicit friction signals yet.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let sessionId = null;
+
+    function toggleTheme() {
+      const root = document.documentElement;
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      document.getElementById("themeBtn").textContent = next === "dark" ? "Light Mode" : "Dark Mode";
+    }
+
+    function appendMessage(role, text) {
+      const box = document.getElementById("messages");
+      const div = document.createElement("div");
+      div.className = "msg " + role;
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function loadScenarios() {
+      const res = await fetch("/api/scenarios");
+      const data = await res.json();
+      const bar = document.getElementById("scenariosBar");
+      bar.innerHTML = "";
+      for (const sc of data.scenarios) {
+        const btn = document.createElement("button");
+        btn.className = "chip";
+        btn.title = sc.description;
+        btn.textContent = sc.label + " · " + sc.badge;
+        btn.onclick = async () => {
+          await resetChat(false);
+          document.getElementById("msgInput").value = sc.starter_message;
+          await sendMessage();
+        };
+        bar.appendChild(btn);
+      }
+    }
+
+    async function resetChat(showBanner = true) {
+      const res = await fetch("/api/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId })
+      });
+      const data = await res.json();
+      sessionId = data.session_id;
+      document.getElementById("sessionLabel").textContent = "Session: " + sessionId;
+      document.getElementById("messages").innerHTML = "";
+      if (showBanner) {
+        appendMessage("agent", "Fresh session started with a clean mock database. How can I help with your Harbour & Loom order?");
+      }
+      document.getElementById("feedbackStatus").textContent = "Closed-Loop Feedback: rate this conversation";
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById("msgInput");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      appendMessage("user", text);
+
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId, message: text })
+      });
+      const data = await res.json();
+      sessionId = data.session_id;
+      document.getElementById("sessionLabel").textContent = "Session: " + sessionId;
+      appendMessage("agent", data.reply);
+      renderTrace(data.trace, data.session_summary);
+    }
+
+    async function sendFeedback(rating) {
+      if (!sessionId) {
+        document.getElementById("feedbackStatus").textContent = "Send a message first before rating.";
+        return;
+      }
+      const note = rating === "down" ? (prompt("Optional note for the Strategist team (PII will be scrubbed):") || "") : "";
+      const res = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId, rating, comment: note })
+      });
+      const data = await res.json();
+      const fb = data.feedback;
+      document.getElementById("feedbackStatus").textContent = fb.exported_as_candidate
+        ? "Exported anonymized Golden Set candidate (" + fb.candidate_id + ")!"
+        : "Thanks! Positive feedback recorded.";
+    }
+
+    function renderTrace(tr, summary) {
+      document.getElementById("turnLatency").textContent = "Turn " + tr.turn + " · " + tr.latency_ms + "ms engine";
+      document.getElementById("stateTransition").textContent = tr.state_before + " → " + tr.state_after;
+
+      document.querySelectorAll("#statePills .state-pill").forEach(el => {
+        el.classList.remove("active", "escalated");
+        if (el.dataset.state === tr.state_after) {
+          el.classList.add(tr.state_after === "escalated" ? "escalated" : "active");
+        }
+      });
+
+      const rt = tr.router || {};
+      const tierCls = rt.tier === 1 ? "b-tier1" : "b-tier2";
+      document.getElementById("routerLatency").textContent = "~" + (rt.estimated_latency_ms || 0) + "ms est.";
+      document.getElementById("routerBox").innerHTML =
+        '<span class="badge ' + tierCls + '">' + (rt.tier_name || "Tier ?") + ' · ' + (rt.model_label || "") + '</span>' +
+        '<div class="muted" style="margin-top:4px;">' + (rt.reason || "") + '</div>';
+
+      document.getElementById("reasoningBox").textContent = tr.reasoning_summary || "-";
+
+      const tb = tr.token_budget || {};
+      document.getElementById("budgetFill").style.width = (tb.budget_utilization_pct || 0) + "%";
+      document.getElementById("cacheBadges").innerHTML =
+        (tb.prompt_cache_hit ? '<span class="badge b-tier1">Prompt Cache HIT (75% off)</span>' : '<span class="badge b-warn">Prompt Cache Warmup</span>') +
+        (tb.rag_cache_hit ? '<span class="badge b-cite">RAG Cache HIT</span>' : '') +
+        (tb.context_pruned ? '<span class="badge b-warn">Context Pruned</span>' : '');
+      document.getElementById("costGrid").innerHTML =
+        '<div>Turn tokens: <b>' + (tb.turn_total_tokens || 0) + '</b></div>' +
+        '<div>Cumulative: <b>' + (tb.cumulative_tokens || 0) + ' / ' + (tb.max_conversation_tokens || 8000) + '</b></div>' +
+        '<div>Turn cost: <b>A$' + Number(tb.turn_cost_aud || 0).toFixed(5) + '</b></div>' +
+        '<div>Session cost: <b>A$' + Number(tb.cumulative_cost_aud || 0).toFixed(5) + '</b> (US$' + Number(tb.cumulative_cost_usd || 0).toFixed(5) + ')</div>';
+
+      document.getElementById("ragMode").textContent = tr.rag_mode || "-";
+      const cites = tr.policy_citations || [];
+      document.getElementById("citationsBox").innerHTML = cites.length
+        ? cites.map(c => '<span class="badge b-cite">' + c + '</span>').join("")
+        : '<span class="muted">No policy citations on this turn</span>';
+
+      const tools = tr.tool_calls || [];
+      let toolsHtml = tools.length
+        ? tools.map(t => '<span class="badge ' + (t.ok ? 'b-tier1' : 'b-danger') + '">' + t.tool + '(' + (t.ok ? 'OK' : t.error_code || 'ERR') + ')</span>').join("")
+        : '<span class="muted">No tools called on this turn</span>';
+      if (tr.backend_state) {
+        toolsHtml += '<pre>' + JSON.stringify({
+          order_id: tr.backend_state.order_id,
+          return_label_created: tr.backend_state.return_label_created,
+          exchange_booked: tr.backend_state.exchange_booked,
+          escalation_ticket_created: tr.backend_state.escalation_ticket_created,
+          refund_status: tr.backend_state.refund_status
+        }, null, 2) + '</pre>';
+      }
+      document.getElementById("toolsBox").innerHTML = toolsHtml;
+
+      const pii = tr.pii_redacted_types || [];
+      const imp = (summary && summary.implicit_signals) || tr.implicit_signals || [];
+      let sigHtml = "";
+      if (pii.length) sigHtml += pii.map(p => '<span class="badge b-danger">PII Scrubbed: ' + p + '</span>').join("");
+      if (imp.length) sigHtml += imp.map(s => '<span class="badge b-warn">Implicit Signal: ' + s + '</span>').join("");
+      document.getElementById("signalsBox").innerHTML = sigHtml || '<span class="muted">Clean turn — zero PII leaks or friction signals.</span>';
+    }
+
+    loadScenarios();
+  </script>
+</body>
+</html>

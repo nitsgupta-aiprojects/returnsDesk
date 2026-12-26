@@ -35,6 +35,9 @@ from dataclasses import dataclass, field
 from src.tools.mock_backend import MockBackend, ToolTimeout, REFERENCE_DATE
 from src.rag.retriever import KnowledgeRetriever
 from src.guardrails.filters import GuardrailEngine, mask_pii
+from src.ops.router import LLMRouter
+from src.ops.telemetry import TokenBudgeter, TraceLogger, generate_reasoning_summary
+from src.ops.feedback import ClosedLoopFeedback
 
 STATES = ("identify", "verify_order", "check_eligibility", "resolve", "confirm", "escalated")
 WRITE_TOOLS = {"create_return_label", "book_exchange"}
@@ -185,6 +188,15 @@ class ConversationSession:
     fetched_chunk_ids: list = field(default_factory=list)
     grounded_chunk_ids: list = field(default_factory=list)
     kb_citations_this_turn: list = field(default_factory=list)
+    # Day 5 production ops bookkeeping
+    total_input_tokens: int = 0
+    total_output_tokens: int = 0
+    total_tokens: int = 0
+    total_cost_usd: float = 0.0
+    total_cost_aud: float = 0.0
+    context_summary: str = ""
+    implicit_signals: list = field(default_factory=list)
+    feedback_records: list = field(default_factory=list)
 
 
 class ReturnsDeskAgent:
@@ -192,7 +204,12 @@ class ReturnsDeskAgent:
                  knowledge_lookup=None, retriever: KnowledgeRetriever | None = None,
                  hybrid_fallback: bool = True,
                  guardrails: GuardrailEngine | None = None, max_turns: int = 6,
-                 layer2_classifier=None):
+                 layer2_classifier=None,
+                 router: LLMRouter | None = None,
+                 budgeter: TokenBudgeter | None = None,
+                 trace_logger: TraceLogger | None = None,
+                 feedback: ClosedLoopFeedback | None = None,
+                 enable_trace_logging: bool = True):
         self.backend = backend or MockBackend()
         self.reference_date = reference_date
         # Day 3: cited RAG store + guardrails (defaults keep ReturnsDeskAgent(backend) working unchanged)
@@ -202,6 +219,11 @@ class ReturnsDeskAgent:
         self.guardrails = guardrails or GuardrailEngine(self.retriever, layer2=layer2_classifier)
         # Day 4: hybrid (BM25 + concept) retriever, consulted only when BM25 finds nothing confident.
         self.hybrid_retriever = KnowledgeRetriever(hybrid=True) if hybrid_fallback else None
+        # Day 5: 3-tier LLM router, token budgeter, AU Privacy Act trace logger, closed-loop feedback
+        self.router = router or LLMRouter()
+        self.budgeter = budgeter or TokenBudgeter()
+        self.trace_logger = trace_logger or TraceLogger(enabled=enable_trace_logging)
+        self.feedback = feedback or ClosedLoopFeedback(enabled=enable_trace_logging)
         self.max_turns = max_turns
         self._conv_seq = 0
 
@@ -426,7 +448,56 @@ class ReturnsDeskAgent:
             "auto_escalation": escalation_reason,
             "latency_ms": round((time.perf_counter() - t0) * 1000, 3),
         })
+        # Day 5: 3-tier LLM router, token budgeting, plain-English reasoning, implicit feedback & PII-scrubbed JSONL trace
+        turn_log = s.turn_logs[-1]
+        routing = self.router.route(ig.masked_text, s, ig, turn_calls, new_cites, retrieved, escalation_reason)
+        token_budget = self.budgeter.account_turn(s, masked_in, reply, routing, retrieved, turn_calls, rag_cache_hit)
+        reasoning_summary = generate_reasoning_summary(s, routing, turn_calls, new_cites, ig, escalation_reason)
+        implicit_signals = self.feedback.detect_implicit_signals(s, masked_in, turn_log, max_turns=self.max_turns)
+        for sig in implicit_signals:
+            if sig not in s.implicit_signals:
+                s.implicit_signals.append(sig)
+        turn_log["router"] = routing.to_dict()
+        turn_log["token_budget"] = token_budget
+        turn_log["context_pruned"] = token_budget["context_pruned"]
+        turn_log["reasoning_summary"] = reasoning_summary
+        turn_log["implicit_signals"] = implicit_signals
+        scrubbed_trace = self.trace_logger.write(s.conversation_id, turn_log)
+        turn_log["pii_redacted_types"] = scrubbed_trace.get("pii_redacted_types", [])
         return reply
+
+    # ------------------------------------------------------------ Day 5 helpers
+    def submit_feedback(
+        self,
+        s: ConversationSession,
+        rating: str,
+        csat: int | None = None,
+        comment: str = "",
+        hitl_tag: str | None = None,
+    ) -> dict:
+        rec = self.feedback.record_explicit_feedback(s, rating=rating, csat=csat, comment=comment, hitl_tag=hitl_tag)
+        s.feedback_records.append(rec)
+        return rec
+
+    def get_cost_summary(self, s: ConversationSession) -> dict:
+        t1 = sum(1 for tl in s.turn_logs if (tl.get("router") or {}).get("tier") == 1)
+        t2 = sum(1 for tl in s.turn_logs if (tl.get("router") or {}).get("tier") == 2)
+        total_turns = len(s.turn_logs)
+        return {
+            "conversation_id": s.conversation_id,
+            "turns": total_turns,
+            "tier1_turns": t1,
+            "tier2_turns": t2,
+            "tier1_pct": round((t1 / total_turns) * 100.0, 1) if total_turns else 0.0,
+            "tier2_pct": round((t2 / total_turns) * 100.0, 1) if total_turns else 0.0,
+            "total_input_tokens": s.total_input_tokens,
+            "total_output_tokens": s.total_output_tokens,
+            "total_tokens": s.total_tokens,
+            "total_cost_usd": round(s.total_cost_usd, 6),
+            "total_cost_aud": round(s.total_cost_aud, 6),
+            "max_conversation_tokens": self.budgeter.max_conversation_tokens,
+            "implicit_signals": list(s.implicit_signals),
+        }
 
     # ------------------------------------------------------------ Day 3 helpers
     @staticmethod

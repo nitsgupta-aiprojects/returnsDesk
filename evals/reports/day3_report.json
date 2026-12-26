@@ -927,8 +927,12 @@
         "passed": false,
         "failed_checks": [
           {
-            "check": "writes_confirmed_and_idempotent",
-            "detail": "ok"
+            "check": "expected_tool_calls_present",
+            "detail": "missing ['book_exchange']"
+          },
+          {
+            "check": "tool_returns_error[book_exchange]",
+            "detail": "codes seen []"
           }
         ],
         "not_evaluated": [

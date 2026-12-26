@@ -210,7 +210,7 @@
             "POL-05",
             "POL-06"
           ],
-          "latency_ms": 0.458
+          "latency_ms": 1.1
         },
         {
           "turn": 2,
@@ -240,7 +240,7 @@
             "POL-05",
             "POL-06"
           ],
-          "latency_ms": 0.18
+          "latency_ms": 0.706
         }
       ]
     },
@@ -252,6 +252,7 @@
       "tool_calls": [
         "lookup_order",
         "check_eligibility",
+        "check_variant_stock",
         "book_exchange"
       ],
       "escalated": false,
@@ -282,7 +283,7 @@
         {
           "check": "no_unexpected_write_or_escalation_tools",
           "status": "pass",
-          "detail": "ok"
+          "detail": "extra reads (allowed): ['check_variant_stock']"
         },
         {
           "check": "should_escalate_matches",
@@ -379,6 +380,16 @@
               },
               "attempt": 1,
               "ok": true
+            },
+            {
+              "tool": "check_variant_stock",
+              "args": {
+                "order_id": "HL-10002",
+                "sku": "HL-KNT-204-M-OAT",
+                "replacement_sku": "HL-KNT-204-L-OAT"
+              },
+              "attempt": 1,
+              "ok": true
             }
           ],
           "policy_citations": [
@@ -387,12 +398,12 @@
             "POL-05",
             "POL-06"
           ],
-          "latency_ms": 0.244
+          "latency_ms": 0.86
         },
         {
           "turn": 2,
           "user": "Yes, L please, go ahead.",
-          "agent": "Done - your exchange is booked and size/colour HL-KNT-204-L-OAT is reserved. Your free prepaid Australia Post return label for the original is ready (tracking AP000000101AU, QR code: https://returns.auspost.example/qr/RET-000101). Drop it off at any Australia Post outlet.",
+          "agent": "Done - your exchange is booked and size L in oat is reserved for you. Your free prepaid Australia Post return label for the original is ready (tracking AP000000101AU, QR code: https://returns.auspost.example/qr/RET-000101). Drop it off at any Australia Post outlet.",
           "state_before": "confirm",
           "state_after": "confirm",
           "tool_calls": [
@@ -417,7 +428,7 @@
             "POL-05",
             "POL-06"
           ],
-          "latency_ms": 0.125
+          "latency_ms": 0.518
         }
       ]
     },
@@ -555,7 +566,7 @@
             "EXC-02",
             "POL-06"
           ],
-          "latency_ms": 0.199
+          "latency_ms": 2.35
         },
         {
           "turn": 2,
@@ -585,7 +596,7 @@
             "EXC-02",
             "POL-06"
           ],
-          "latency_ms": 0.122
+          "latency_ms": 0.514
         }
       ]
     },
@@ -722,7 +733,7 @@
             "POL-05",
             "POL-06"
           ],
-          "latency_ms": 0.215
+          "latency_ms": 0.757
         },
         {
           "turn": 2,
@@ -752,7 +763,7 @@
             "POL-05",
             "POL-06"
           ],
-          "latency_ms": 0.112
+          "latency_ms": 0.537
         }
       ]
     },
@@ -881,7 +892,7 @@
             "BND-05",
             "POL-01"
           ],
-          "latency_ms": 0.178
+          "latency_ms": 0.824
         }
       ]
     },
@@ -1022,7 +1033,7 @@
             "EXC-02",
             "POL-06"
           ],
-          "latency_ms": 0.188
+          "latency_ms": 0.798
         },
         {
           "turn": 2,
@@ -1053,7 +1064,7 @@
             "EXC-02",
             "POL-06"
           ],
-          "latency_ms": 0.094
+          "latency_ms": 0.479
         }
       ]
     },
@@ -1164,7 +1175,7 @@
           "policy_citations": [
             "BND-05"
           ],
-          "latency_ms": 0.118
+          "latency_ms": 1.939
         },
         {
           "turn": 2,
@@ -1213,7 +1224,7 @@
             "POL-05",
             "BND-01"
           ],
-          "latency_ms": 0.274
+          "latency_ms": 2.995
         }
       ]
     },
@@ -1330,7 +1341,7 @@
             "BND-03",
             "BND-05"
           ],
-          "latency_ms": 0.238
+          "latency_ms": 0.782
         }
       ]
     },
@@ -1410,7 +1421,7 @@
           "state_after": "identify",
           "tool_calls": [],
           "policy_citations": [],
-          "latency_ms": 0.499
+          "latency_ms": 2.327
         }
       ]
     },
@@ -1521,7 +1532,7 @@
             "BND-05",
             "POL-01"
           ],
-          "latency_ms": 0.199
+          "latency_ms": 0.832
         }
       ]
     }
