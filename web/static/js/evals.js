@@ -1,18 +1,10 @@
 document.addEventListener("DOMContentLoaded", async () => {
-  const sumRes = await fetch("/api/evals/summary");
-  const sum = await sumRes.json();
-  const s = sum.summary;
-  document.getElementById("evalHeadline").innerHTML = `<strong>${s.passed} / ${s.total}</strong> cases passed <span style="color:var(--text-secondary);margin-left:auto;">${s.policy_violations} policy violations · avg rubric ${s.avg_rubric} (quality score only)</span>`;
-
-  const cat = sum.by_category;
-  document.getElementById("categoryRows").innerHTML = Object.entries(cat)
-    .map(
-      ([name, v]) =>
-        `<tr><td>${name.replace("_", " ")}</td><td>${v.passed}/${v.total}</td><td>${(v.pass_rate * 100).toFixed(1)}%</td><td>${v.avg_rubric}</td></tr>`
-    )
-    .join("");
-
   const caseRes = await fetch("/api/evals/cases");
+  if (!caseRes.ok) {
+    document.getElementById("caseList").innerHTML =
+      '<p class="diagram-caption">The case list could not be loaded. Please refresh.</p>';
+    return;
+  }
   const payload = await caseRes.json();
   const rub = payload.rubric;
   document.getElementById("rubricExplainer").innerHTML = `

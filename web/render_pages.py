@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent
-EVAL_RESULTS = WEB.parent / "evals" / "results_v1.json"
+ROOT = WEB.parent
 LAYOUT = (WEB / "templates" / "layout.html").read_text(encoding="utf-8")
 PAGES = WEB / "pages"
 
@@ -14,6 +14,7 @@ DESIGN_STEMS = {"process", "architecture", "evals", "harness", "adlc"}
 ROUTES: dict[str, tuple[str, str, str]] = {
     "/": ("Overview", "overview-page", "overview"),
     "/console": ("Returns desk", "console-page", "console"),
+    "/proof": ("One-page summary", "", "proof"),
     "/design/process": ("Process", "design-page", "process"),
     "/design/architecture": ("Architecture", "design-page", "architecture"),
     "/design/evals": ("Evals", "design-page", "evals"),
@@ -38,31 +39,52 @@ DESIGN_SUB_LINKS = [
 ]
 
 
+def _load_summary(path: Path) -> dict:
+    if not path.is_file():
+        raise RuntimeError(f"Missing eval results file: {path}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if "summary" not in data:
+        raise RuntimeError(f"Eval file has no summary key: {path}")
+    return data["summary"]
+
+
+def _category_rows_html(by_category: dict) -> str:
+    rows: list[str] = []
+    for name, stats in by_category.items():
+        if not isinstance(stats, dict):
+            raise RuntimeError(f"Invalid category stats for {name!r}")
+        label = name.replace("_", " ")
+        rate = stats["pass_rate"] * 100.0
+        rows.append(
+            f"<tr><td>{label}</td><td>{stats['passed']}/{stats['total']}</td>"
+            f"<td>{rate:.1f}%</td><td>{stats['avg_rubric']}</td></tr>"
+        )
+    return "\n".join(rows)
+
+
+_GOLDEN_SUMMARY = _load_summary(ROOT / "evals" / "results_v1.json")
+_HELDOUT_SUMMARY = _load_summary(ROOT / "evals" / "held_out_results.json")
+
+_EVAL_PLACEHOLDERS: dict[str, str] = {
+    "GOLDEN_PASSED": str(_GOLDEN_SUMMARY["passed"]),
+    "GOLDEN_TOTAL": str(_GOLDEN_SUMMARY["total"]),
+    "GOLDEN_VIOLATIONS": str(_GOLDEN_SUMMARY["policy_violations"]),
+    "GOLDEN_RUBRIC": str(_GOLDEN_SUMMARY["avg_rubric"]),
+    "HELDOUT_PASSED": str(_HELDOUT_SUMMARY["passed"]),
+    "HELDOUT_TOTAL": str(_HELDOUT_SUMMARY["total"]),
+    "CATEGORY_ROWS": _category_rows_html(_GOLDEN_SUMMARY["by_category"]),
+    "EVAL_PASS_LINE": "",
+}
+
+
+def _apply_eval_placeholders(html: str) -> str:
+    for key, value in _EVAL_PLACEHOLDERS.items():
+        html = html.replace(f"{{{{{key}}}}}", value)
+    return html
+
+
 def legacy_redirect(path: str) -> str | None:
     return LEGACY_REDIRECTS.get(path)
-
-
-def _eval_pass_line() -> str:
-    if not EVAL_RESULTS.is_file():
-        return ""
-    try:
-        data = json.loads(EVAL_RESULTS.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return ""
-    summary = data.get("summary") or {}
-    passed = summary.get("passed")
-    total = summary.get("total")
-    if passed is None or not total:
-        return ""
-    rate = summary.get("pass_rate")
-    if rate is not None:
-        pct = int(round(float(rate) * 100))
-    else:
-        pct = int(round(100 * passed / total))
-    return (
-        f"<li>Latest golden set pass rate: {passed}/{total} ({pct}%) on backend outcomes "
-        f"(source: committed eval results).</li>"
-    )
 
 
 def render(route: str) -> bytes | None:
@@ -72,9 +94,7 @@ def render(route: str) -> bytes | None:
     content_path = PAGES / f"{stem}.html"
     if not content_path.is_file():
         return None
-    content = content_path.read_text(encoding="utf-8")
-    if stem == "overview":
-        content = content.replace("{{EVAL_PASS_LINE}}", _eval_pass_line())
+    content = _apply_eval_placeholders(content_path.read_text(encoding="utf-8"))
     extra = ""
     if stem == "console":
         extra = '<script src="/static/js/console.js"></script>'

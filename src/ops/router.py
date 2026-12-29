@@ -30,11 +30,11 @@ TIER0_EST_OUT_TOKENS = 20
 
 TIER1_IN_PER_1M = 0.15
 TIER1_OUT_PER_1M = 0.60
-TIER1_MODEL = "tier1-fast-8b-mini"
+TIER1_MODEL = "simulated-fast"
 
 TIER2_IN_PER_1M = 2.50
 TIER2_OUT_PER_1M = 10.00
-TIER2_MODEL = "tier2-frontier-reasoning"
+TIER2_MODEL = "simulated-stronger"
 
 
 @dataclass
@@ -53,7 +53,7 @@ class RoutingDecision:
     def to_dict(self) -> dict:
         return {
             "tier": self.tier,
-            "tier_name": "Fast (Tier 1)" if self.tier == 1 else "Frontier (Tier 2)",
+            "tier_name": "Routine request" if self.tier == 1 else "Complex request",
             "model_label": self.model_label,
             "reason": self.reason,
             "estimated_latency_ms": round(self.estimated_latency_ms, 1),
@@ -63,6 +63,7 @@ class RoutingDecision:
             "pricing_per_1m_out": self.pricing_per_1m_out,
             "complexity_signals": list(self.complexity_signals),
             "live_api_used": self.live_api_used,
+            "simulated": True,
         }
 
 
@@ -183,19 +184,19 @@ class LLMRouter:
             decision_reason = str(live_override.get("reason") or "Live Tier 0 classifier decision")
         elif signals:
             tier = 2
-            decision_reason = f"Complex turn escalated to Frontier due to: {', '.join(signals)}"
+            decision_reason = f"Would suit a stronger model because of: {', '.join(signals)}"
         else:
             tier = 1
             if any(c.get("tool") == "refund_status" for c in turn_calls):
-                decision_reason = "Simple refund status lookup handled by Tier 1 Fast model"
+                decision_reason = "Simple refund status lookup would suit a fast model"
             elif any(c.get("tool") in ("create_return_label", "book_exchange") for c in turn_calls):
-                decision_reason = "Confirmed single-item standard write handled by Tier 1 Fast model"
+                decision_reason = "Confirmed single-item standard write would suit a fast model"
             elif retrieved_chunks and not order:
-                decision_reason = "Single-intent FAQ / policy lookup handled by Tier 1 Fast model"
+                decision_reason = "Single-intent FAQ or policy lookup would suit a fast model"
             elif state in ("identify", "verify_order"):
-                decision_reason = "Greeting / verification step handled by Tier 1 Fast model"
+                decision_reason = "Greeting or verification step would suit a fast model"
             else:
-                decision_reason = "Standard single-item returns flow handled by Tier 1 Fast model"
+                decision_reason = "Standard single-item returns flow would suit a fast model"
 
         actual_ms = (time.perf_counter() - t0) * 1000.0
         tier0_ms = max(55.0, actual_ms + 55.0) if not live_api_used else actual_ms

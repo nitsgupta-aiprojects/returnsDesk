@@ -17,7 +17,8 @@
     }
   ],
   "router": {
-    "tier_name": "Tier 1 Fast",
+    "tier_name": "Routine request",
+    "simulated": true,
     "reason": "Single eligible item, no policy conflict."
   },
   "policy_citations": ["POL-06"],

@@ -942,27 +942,14 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   max-width: 62ch;
 }
 
-.overview-hero-actions {
+.overview-agent-cta {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 20px;
-  margin-bottom: 10px;
+  justify-content: flex-end;
+  margin: 20px 0 0;
 }
 
-.overview-secondary-link {
-  font-weight: 600;
-  font-size: 13px;
-  color: var(--accent-primary);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  padding: 10px 4px;
-}
-
-.overview-cta-note {
-  font-size: 12px;
-  color: var(--text-secondary);
-  margin: 0 0 8px;
+body:has(main.overview-page) .site-masthead .demo-banner {
+  display: none;
 }
 
 .overview-section {
@@ -974,6 +961,10 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .overview-section h2 {
   margin: 6px 0 16px;
   font: 700 22px/1.2 var(--font-editorial);
+}
+
+.overview-section:has(.overview-agent-cards) > .kicker {
+  margin-bottom: 14px;
 }
 
 .overview-agent-cards {
@@ -1081,4 +1072,20 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 
 .overview-page-footer p {
   margin: 0 0 8px;
+}
+
+.overview-disclaimers {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-hairline);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.overview-disclaimers p {
+  margin: 0 0 6px;
+}
+
+.overview-disclaimers p:last-child {
+  margin-bottom: 0;
 }

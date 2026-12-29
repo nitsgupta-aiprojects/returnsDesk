@@ -11,28 +11,27 @@ JOURNEY_STATES = [
 
 MODEL_ROUTING = {
     "intro": (
-        "Every customer message is triaged first by a fast Router. Most routine requests go to a small, "
-        "low-cost model; only complex or sensitive cases escalate to a heavier reasoning model. "
-        "This public demo runs the exact same routing logic in offline mode (no paid API key required) "
-        "so responses stay fast and predictable."
+        "Each message is sorted as routine or complex. That will decide which size of AI model writes the reply "
+        "once AI models are connected. Today the sorting is simulated: fixed rules write every reply and no AI "
+        "model is called."
     ),
     "tiers": [
         {
-            "name": "Router (Triage)",
-            "badge": "Every message · ~60 ms",
+            "name": "Sorting step",
+            "badge": "Every message",
             "when": "Runs first on every customer turn before any reply is drafted.",
             "handles": "Checks safety, identifies intent, and decides whether the turn is routine or complex.",
         },
         {
-            "name": "Small LLM (Fast model)",
-            "badge": "Routine · ~58% of turns",
-            "when": "Used for straightforward, high-volume support turns where one clear rule applies.",
+            "name": "Routine requests",
+            "badge": "Routine",
+            "when": "Will use a fast, low-cost AI model for straightforward, high-volume support turns where one clear rule applies.",
             "handles": "Greetings, asking for order ID or email, refund status updates, standard single-item returns, and simple sizing or store-hours questions.",
         },
         {
-            "name": "Heavy LLM (Complex reasoning)",
-            "badge": "Complex · ~42% of turns",
-            "when": "Used only when rules conflict, stakes are higher, or extra judgement is needed.",
+            "name": "Complex requests",
+            "badge": "Complex",
+            "when": "Will use a stronger AI model when rules conflict, stakes are higher, or extra judgement is needed.",
             "handles": "Faulty Final Sale items under Australian Consumer Law, VIP grace-window exceptions, multi-item orders with mixed rules, out-of-stock exchange pivots, high-value refunds, and legal or abusive messages.",
         },
     ],
@@ -120,7 +119,10 @@ POLICY_CHUNKS = [
 ]
 
 GUARDRAILS = {
-    "intro": "Two layers protect every conversation: fast rule-based checks that always run, plus an optional lightweight AI safety check when live models are enabled.",
+    "intro": (
+        "Fixed checks protect every conversation. An extra AI safety check is not in use today — only the fixed "
+        "checks run."
+    ),
     "deterministic": [
         "Automatically mask credit card numbers, CVV, BSB, and bank account details before anything is logged.",
         "Block prompt-injection attempts and social-engineering requests ('just refund me anyway').",
@@ -130,22 +132,27 @@ GUARDRAILS = {
         "Block any promise of a cash refund when the rule engine said declined or store-credit only.",
     ],
     "llm_layer": [
-        "Optional second safety check when a live model API key is configured.",
-        "In this demo and in automated CI tests, only the rule-based checks run so behaviour is 100% predictable.",
-        "In full production, a small classifier can catch subtle tone or jailbreak phrasing that keywords miss.",
+        "An extra AI safety check is planned for when AI models are connected.",
+        "Today only the fixed checks run so behaviour stays predictable in demos and automated tests.",
+        "A future classifier could catch subtle tone or jailbreak phrasing that keywords miss.",
     ],
 }
 
 ARCHITECTURE_JOURNEY_NOTE = (
-    "ReturnsDesk combines fixed business rules with targeted AI routing. Every customer turn follows the "
-    "same five-step Journey, uses a Router to pick a small or heavy model only where needed, checks real "
-    "policies and order tools, and is verified offline before any update goes live."
+    "Each message is sorted as routine or complex so a future release can choose the right size of AI model. "
+    "Today the sorting is simulated: fixed rules write every reply and no AI model is called. Every turn still "
+    "follows the same five-step journey, checks real policies and order tools, and is verified in automated "
+    "tests before any update goes live."
 )
 
 ARCHITECTURE_FLOW = [
     ("1", "Customer message", "The customer asks a question or starts a return in chat."),
     ("2", "Input safety checks", "Rule-based guardrails mask sensitive card/bank details and catch policy overrides or legal threats."),
-    ("3", "Router (Triage)", "Classifies the turn: sends simple requests to the Small LLM and complex/multi-rule cases to the Heavy LLM."),
+    (
+        "3",
+        "Message sorting",
+        "Each message is sorted as routine or complex. Today that sort is simulated and fixed rules write the reply.",
+    ),
     ("4", "Journey spine", "Keeps the conversation on track: Identify → Verify → Check eligibility → Resolve → Confirm (or Escalate)."),
     ("5", "Policy lookup (RAG)", "Pulls the exact numbered policy or sizing paragraphs (POL, EXC, BND, SZ, ST) so answers stay grounded and cited."),
     ("6", "Order & returns tools", "Fixed business code checks the order, calculates eligibility and fees, checks stock, and creates labels or tickets only after confirmation."),
@@ -243,7 +250,7 @@ ADLC_STAGES = [
         "title": "Production ops & honest unseen check",
         "summary": "Added cost-aware model routing, live explainability, feedback capture, and ran the locked Held-Out set once cold.",
         "delivered": [
-            "Added 3-tier routing (58.3% Fast Small LLM / 41.7% Heavy LLM across 15 multi-turn simulations, ~A$0.005 est. per conversation).",
+            "Added a step that sorts messages as routine or complex: 58.3% routine and 41.7% complex across 36 simulated messages. Model choice and cost were simulated; no AI model was called.",
             "Built the live Explainability trace drawer and closed-loop feedback button that exports anonymised test candidates.",
             "Ran the 12 locked Held-Out cases once without tuning: 6/12 passed with 0 unsafe writes and 0 privacy leaks — pinpointing exact phrasing and workflow gaps for v3.",
         ],
@@ -255,7 +262,7 @@ ADLC_STAGES = [
         "summary": "Put automated quality gates in front of production so only verified changes reach customers.",
         "delivered": [
             "Set up GitHub Actions CI to run Smoke, Day 3 checks, the 30-case Merge Gate, and Web Health on every pull request.",
-            "Protected the main branch so broken or regressed changes cannot be merged.",
+            "Set the main branch to require those checks before a change is merged.",
             "Deployed the editorial Returns Desk website on Render with auto-deploy from main and a daily midnight Sydney order-data reset.",
         ],
         "outcome": "Repeatable release process: PR → green evals → merge → live deploy.",
@@ -266,7 +273,7 @@ ADLC_SCORECARD = [
     ("Golden Set (v1 → v2)", "29/30 → 30/30 (100%)"),
     ("Policy & safety violations", "1/30 → 0/30 (0%)"),
     ("Multi-turn simulations", "15/15 passed · 0 PII leaks"),
-    ("Router split (simulations)", "58.3% Small LLM / 41.7% Heavy LLM"),
+    ("Request mix (simulated, no AI model called)", "58.3% routine / 41.7% complex"),
     ("Cold Held-Out Set (unseen)", "6/12 · 0 unsafe writes · 0 PII leaks"),
 ]
 

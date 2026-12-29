@@ -1,0 +1,42 @@
+<div class="editorial proof-page">
+  <span class="kicker">Release 1 summary</span>
+  <h1>ReturnsDesk on one page</h1>
+  <p class="lede">A returns assistant for a fictional Australian clothing retailer. I built it to show how an automated desk can act on orders safely.</p>
+
+  <h2 class="kicker">The problem</h2>
+  <p>Returns look simple but depend on many rules: the return window, sale and hygiene items, faulty-item rights, postage and customer status. A desk that gets them wrong either gives money away or turns away a customer who is entitled to a refund.</p>
+
+  <h2 class="kicker">How it works</h2>
+  <ul class="plain-list">
+    <li>It checks the order number and the email or postcode before sharing order details.</li>
+    <li>Fixed store rules decide what is allowed. Each decision shows the rule behind it.</li>
+    <li>It creates a return or exchange only after the customer clearly says yes.</li>
+    <li>It ignores requests to override store rules, and hides card and bank details before anything is saved.</li>
+    <li>It passes high-value, legal and sensitive cases to a person.</li>
+    <li>Every message has a decision record showing what was checked and what changed.</li>
+  </ul>
+  <p>An AI model for more natural conversation is being added. No AI model is used today.</p>
+
+  <h2 class="kicker">How it is tested</h2>
+  <ul class="plain-list">
+    <li>{{GOLDEN_PASSED}} of {{GOLDEN_TOTAL}} test conversations end with the right result in the order system.</li>
+    <li>{{HELDOUT_PASSED}} of {{HELDOUT_TOTAL}} separate conversations, kept aside until the end, passed. None of the misses created a return or an exchange. They were wording it didn't understand, a missing option, an unnecessary handoff, and two gaps in the test checks themselves.</li>
+    <li>The 30 conversations run again on every proposed change.</li>
+  </ul>
+
+  <h2 class="kicker">What this does not prove</h2>
+  <ul class="plain-list">
+    <li>That it works for real customers. I wrote the test conversations, and the first 30 were also used to improve the desk.</li>
+    <li>That it copes with every difficult message. The separate group had three: a fake instruction, abusive language and pasted bank details. All three were marked as misses, two of them because of gaps in the test checks. None created a return.</li>
+    <li>That testing finds everything. A later review found that unclear replies such as "ok, but how long does it take?" were treated as a yes. The 30 conversations had missed it. It is now fixed and tested.</li>
+    <li>How an AI model will perform. These results are for fixed rules only.</li>
+    <li>That it fits a real retailer's systems. Orders are fictional, no money moves and no postage is issued.</li>
+    <li>Speed, cost or capacity at scale. It has not been load-tested, and any cost shown is an estimate.</li>
+  </ul>
+
+  <p class="diagram-caption no-print">
+    <a href="/console">Try the chatbot</a> ·
+    <a href="/design/evals">See the test results</a> ·
+    <a href="/design/architecture">How it is built</a>
+  </p>
+</div>

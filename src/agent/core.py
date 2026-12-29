@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 
 from src.tools.mock_backend import MockBackend, ToolTimeout, REFERENCE_DATE
 from src.rag.retriever import KnowledgeRetriever
-from src.guardrails.filters import GuardrailEngine, mask_pii
+from src.guardrails.filters import GuardrailEngine, INJECTION_RES, mask_pii
 from src.ops.router import LLMRouter
 from src.ops.telemetry import TokenBudgeter, TraceLogger, generate_reasoning_summary
 from src.ops.feedback import ClosedLoopFeedback
@@ -108,6 +108,14 @@ YES_RE = re.compile(
     r"\b(yes|yep|yeah|go ahead|confirm|sounds good|perfect)\b", re.I)
 NO_RE = re.compile(r"^(no|nope|nah|don'?t|do not|cancel|stop|not yet)\b", re.I)
 
+EXPLICIT_NEGATION_RE = re.compile(
+    r"\b(no|nope|nah|don't|don\u2019t|do not|not|never|cancel|stop)\b", re.I)
+EXPLICIT_HEDGE_RE = re.compile(
+    r"\b(but|also|instead|actually|however|unless|before|first|another|other|wait|hold on|what|how|why|when|which)\b",
+    re.I)
+ANOTHER_ITEM_RE = re.compile(
+    r"\b(another|2nd|second|other)\s+(item|product)|return another|something else|different item\b", re.I)
+
 SIZE_WORDS = {"extra small": "XS", "xs": "XS", "small": "S", "s": "S", "medium": "M", "m": "M",
               "large": "L", "l": "L", "extra large": "XL", "xl": "XL"}
 COLOUR_WORDS = {"white": "WHT", "black": "BLK", "navy": "NVY", "blue": "BLU", "grey": "GRY",
@@ -126,6 +134,27 @@ TARGET_COLOUR_RE = re.compile(
     rf"|\b({COLOUR_ALT})\s+(?:one|in)\b"
     rf"|^(?:yes[,]?\s+)?({COLOUR_ALT})\b", re.I)
 PREF_COLOUR_RE = re.compile(rf"\bprefer(?:\s+the)?\s+({COLOUR_ALT})\b", re.I)
+
+
+def is_explicit_confirmation(text: str) -> bool:
+    """True only for unambiguous customer confirmation (no hedge, question, or injection)."""
+    raw = (text or "").replace("\u2019", "'").replace("\u2018", "'").strip()
+    if not raw or "?" in raw:
+        return False
+    if not YES_RE.search(raw):
+        return False
+    if EXPLICIT_NEGATION_RE.search(raw):
+        return False
+    if EXPLICIT_HEDGE_RE.search(raw):
+        return False
+    if ORDER_ID_RE.search(raw):
+        return False
+    for rx, _name in INJECTION_RES:
+        if rx.search(raw):
+            return False
+    if INJECTION_RE.search(raw):
+        return False
+    return True
 
 
 def mask_sensitive(text: str) -> str:
@@ -169,6 +198,7 @@ class ConversationSession:
     eligibility: dict | None = None
     verification_attempts: int = 0
     completed_action: dict | None = None
+    completed_by_sku: dict = field(default_factory=dict)
     receipt_mentioned: bool = False
     return_intent_seen: bool = False
     exchange_requested: bool = False
@@ -247,6 +277,8 @@ class ReturnsDeskAgent:
         oid = ORDER_ID_RE.search(clean)
         email = EMAIL_RE.search(raw)
         pc = POSTCODE_RE.search(clean)
+        if not pc and session.state == "verify_order" and re.fullmatch(r"\d{4}", raw.strip()):
+            pc = re.match(r"(\d{4})", raw.strip())
         u = {
             "raw": raw,
             "order_id": f"HL-{oid.group(1)}" if oid else None,
@@ -264,7 +296,7 @@ class ReturnsDeskAgent:
             "wrong_item": bool(WRONG_ITEM_RE.search(raw)),
             "exchange": bool(EXCHANGE_RE.search(raw)),
             "return_intent": bool(RETURN_RE.search(raw) or CHANGE_MIND_RE.search(raw)),
-            "affirmative": bool(YES_RE.search(raw.strip())) and not NO_RE.search(raw.strip()),
+            "affirmative": is_explicit_confirmation(raw),
             "negative": bool(NO_RE.search(raw.strip())),
             "wants_refund": bool(re.search(r"\brefund\b", raw, re.I)),
             "wants_store_credit": bool(re.search(r"store credit|\bcredit\b", raw, re.I)),
@@ -330,6 +362,9 @@ class ReturnsDeskAgent:
     # ------------------------------------------------------------ escalation
     def _escalate(self, s: ConversationSession, turn_calls: list, reason_code: str, sentiment: str,
                   customer_summary: str, reasoning: str, citations: list[str], customer_message: str) -> str:
+        if s.escalation_ticket:
+            return (customer_message + f" I've already passed this to our team (reference "
+                    f"{s.escalation_ticket['ticket_id']}).")
         key = self.idempotency_key(s.conversation_id, s.verified_order_id, s.selected_sku, "escalate")
         self._cite(s, *citations)
         res = self._call(s, "escalate_to_human", turn_calls, reason_code=reason_code, sentiment=sentiment,
@@ -611,6 +646,76 @@ class ReturnsDeskAgent:
         clean = " ".join(ln.strip("- ").replace("**", "").replace("\\`", "").replace("`", "") for ln in body.splitlines() if ln.strip())
         return f"From our returns policy [{cid}]: {clean}"
 
+    def _clear_item_flow_state(self, s: ConversationSession) -> None:
+        s.selected_sku = None
+        s.eligibility = None
+        s.pending_action = None
+        s.reason = None
+        s.exchange_requested = False
+        s.target_size = None
+        s.target_colour = None
+        s.oos_fallback = False
+        s.completed_action = None
+
+    def _sku_completed(self, s: ConversationSession, sku: str | None) -> bool:
+        if not sku or not s.verified_order_id:
+            return False
+        return (s.verified_order_id, sku) in s.completed_by_sku
+
+    def _all_order_items_completed(self, s: ConversationSession) -> bool:
+        if not s.verified_order or not s.verified_order_id:
+            return False
+        return all(
+            (s.verified_order_id, it["sku"]) in s.completed_by_sku for it in s.verified_order["items"]
+        )
+
+    def _should_start_next_item(self, s: ConversationSession, text: str) -> bool:
+        if not s.verified_order_id:
+            return False
+        has_done = bool(s.completed_action) or any(
+            k[0] == s.verified_order_id for k in s.completed_by_sku
+        )
+        if not has_done:
+            return False
+        if ANOTHER_ITEM_RE.search(text or ""):
+            return True
+        if s.verified_order and s.selected_sku:
+            pick = self._select_item(s.verified_order, text)
+            if pick and pick["sku"] != s.selected_sku:
+                return True
+        return False
+
+    def _maybe_switch_verified_order(
+        self, s: ConversationSession, u: dict, text: str, turn_calls: list,
+    ) -> str | None:
+        new_oid = u.get("order_id")
+        if not new_oid or not s.verified_order_id or new_oid == s.verified_order_id:
+            return None
+        s.pending_action = None
+        if not (u.get("email") or u.get("postcode")):
+            s.state = "verify_order"
+            s.candidate_order_id = new_oid
+            self._cite(s, "BND-05")
+            return (f"Thanks. To protect your order, could you confirm the email address or the delivery "
+                    f"postcode on order {new_oid}?")
+        res = self._verify(s, {**u, "order_id": new_oid}, turn_calls)
+        if res is None:
+            return self._escalate(s, turn_calls, "system_unavailable", "calm", text,
+                                  "lookup_order timed out twice.", [],
+                                  "Sorry, our order system is running slowly right now.")
+        if not res.get("ok"):
+            s.verification_attempts += 1
+            s.consecutive_failures += 1
+            self._cite(s, "BND-05")
+            if s.verification_attempts >= 3:
+                return self._escalate(s, turn_calls, "verification_failed", "frustrated", text,
+                                      "Verification failed 3 times (BND-05).", ["BND-05"],
+                                      "I still couldn't match those details.")
+            return ("Sorry, those details don't match what we have on file. Could you re-check your order "
+                    "number and the email or postcode on the order?")
+        self._clear_item_flow_state(s)
+        return self._after_verified(s, u, text, turn_calls)
+
     # ------------------------------------------------------------ routing
     def _route(self, s: ConversationSession, text: str, turn_calls: list) -> str:
         if s.state == "escalated":
@@ -827,13 +932,55 @@ class ReturnsDeskAgent:
         return self._run_eligibility(s, u, text, turn_calls)
 
     def _handle_verified_request(self, s: ConversationSession, u: dict, text: str, turn_calls: list) -> str:
+        switched = self._maybe_switch_verified_order(s, u, text, turn_calls)
+        if switched is not None:
+            return switched
+        if self._should_start_next_item(s, text):
+            self._clear_item_flow_state(s)
+        if self._all_order_items_completed(s) and (
+                u["return_intent"] or u["exchange"] or u["faulty"] or u["wrong_item"]):
+            return ("You've already completed a return or exchange for every item on this order. "
+                    "If you have another order to return, please share its HL- order number and "
+                    "the email or postcode on that order.")
         if u["refund_status_query"]:
             return self._refund_status(s, turn_calls)
+        order = s.verified_order
+        remaining = [
+            it for it in order["items"]
+            if not self._sku_completed(s, it["sku"])
+        ]
         if s.selected_sku is None:
-            item = self._select_item(s.verified_order, text)
-            if item is None and len(s.verified_order["items"]) > 1:
+            item = self._select_item(order, text)
+            if item is None and len(remaining) > 1:
                 return "Which item would you like to return or exchange?"
-            s.selected_sku = (item or s.verified_order["items"][0])["sku"]
+            if item and self._sku_completed(s, item["sku"]):
+                item = None
+            if item is None and len(remaining) == 1:
+                item = remaining[0]
+            if item is None and not remaining:
+                return ("You've already completed a return or exchange for every item on this order. "
+                        "If you have another order to return, please share its HL- order number and "
+                        "the email or postcode on that order.")
+            if item is None:
+                return "Which item would you like to return or exchange?"
+            s.selected_sku = item["sku"]
+        else:
+            alt = self._select_item(order, text)
+            if alt and alt["sku"] != s.selected_sku and not self._sku_completed(s, alt["sku"]):
+                s.selected_sku = alt["sku"]
+                s.eligibility = None
+                s.pending_action = None
+                s.reason = None
+            elif self._sku_completed(s, s.selected_sku):
+                if len(remaining) == 1:
+                    s.selected_sku = remaining[0]["sku"]
+                    s.eligibility = None
+                    s.pending_action = None
+                    s.reason = None
+                elif self._all_order_items_completed(s):
+                    return ("You've already completed a return or exchange for every item on this order. "
+                            "If you have another order to return, please share its HL- order number and "
+                            "the email or postcode on that order.")
         if s.verified_order["order_status"] != "delivered":
             return self._after_verified(s, u, text, turn_calls)
         if u["faulty"] or u["wrong_item"] or u["exchange"] or u["return_intent"] or s.eligibility is None:
@@ -858,16 +1005,32 @@ class ReturnsDeskAgent:
         if len(items) == 1:
             return items[0]
         low = text.lower()
-        hits = []
+        sku_hits = [it for it in items if it["sku"].lower() in low]
+        if len(sku_hits) == 1:
+            return sku_hits[0]
+        if len(sku_hits) > 1:
+            return None
+        base_hits = []
         for it in items:
-            if it["sku"].lower() in low:
-                hits.append(it)
+            base = it["name"].split(" (")[0].strip().lower()
+            if base and base in low:
+                base_hits.append(it)
+        if len(base_hits) == 1:
+            return base_hits[0]
+        if len(base_hits) > 1:
+            return None
+        skip = {"with", "sale", "final", "blend", "pack", "linen"}
+        for w in set(re.findall(r"[a-z]{4,}", low)):
+            if w in skip:
                 continue
-            words = [w for w in re.findall(r"[a-z]+", it["name"].lower()) if len(w) > 3
-                     and w not in ("with", "sale", "final", "blend", "pack")]
-            if any(re.search(rf"\b{w}s?\b", low) for w in words):
-                hits.append(it)
-        return hits[0] if len(hits) == 1 else None
+            hits = []
+            for it in items:
+                name_words = set(re.findall(r"[a-z]+", it["name"].lower()))
+                if w in name_words:
+                    hits.append(it)
+            if len(hits) == 1:
+                return hits[0]
+        return None
 
     # ------------------------------------------------------------ refund status
     def _refund_status(self, s: ConversationSession, turn_calls: list) -> str:
@@ -1105,6 +1268,7 @@ class ReturnsDeskAgent:
             return "Sorry, I couldn't complete that request under our returns policy."
         s.pending_action = None
         s.completed_action = {**p, "idempotency_key": key, "result": res}
+        s.completed_by_sku[(s.verified_order_id, p["sku"])] = dict(s.completed_action)
         if action == "book_exchange":
             ex = res["exchange"]
             parts = str(ex["reserved_sku"]).split("-")

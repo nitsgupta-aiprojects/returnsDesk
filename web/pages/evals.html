@@ -3,10 +3,14 @@
   <h1>Golden Set results</h1>
   <p class="lede">Thirty scripted customer stories. A case <strong>passes</strong> when the mock order database and safety rules match expectations — not when the reply sounds nice alone.</p>
 </div>
-<div class="metric-banner" id="evalHeadline">Loading…</div>
+<div class="metric-banner" id="evalHeadline">
+  <strong>{{GOLDEN_PASSED}} / {{GOLDEN_TOTAL}}</strong> cases passed
+  <span style="color:var(--text-secondary);margin-left:auto;">{{GOLDEN_VIOLATIONS}} policy violations · avg rubric {{GOLDEN_RUBRIC}} (quality score only)</span>
+</div>
+<p class="diagram-caption">These 30 stories were also used to improve the desk. On {{HELDOUT_TOTAL}} separate stories kept aside until the end, {{HELDOUT_PASSED}} passed.</p>
 <table class="data-table" aria-label="Results by category">
   <thead><tr><th>Category</th><th>Passed</th><th>Pass rate</th><th>Avg rubric</th></tr></thead>
-  <tbody id="categoryRows"></tbody>
+  <tbody id="categoryRows">{{CATEGORY_ROWS}}</tbody>
 </table>
 
 <details class="accordion-card" open>

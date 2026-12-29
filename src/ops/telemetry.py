@@ -185,7 +185,12 @@ def generate_reasoning_summary(
     escalation_reason: str | None = None,
 ) -> str:
     """Plain-English explanation of what happened on this turn and why."""
-    parts: list[str] = [f"Routed to Tier {routing.tier} ({'Fast' if routing.tier == 1 else 'Frontier'})."]
+    route_note = (
+        "Simulated routing: fast model."
+        if routing.tier == 1
+        else "Simulated routing: stronger model."
+    )
+    parts: list[str] = [route_note]
     ig_flags = list(getattr(input_guardrail, "triggers", []) or []) + list(getattr(input_guardrail, "pii_detected", []) or [])
 
     if any(f.startswith("prompt_injection") for f in ig_flags):

@@ -20,8 +20,8 @@ function buildStepByStep(flow, journey) {
     <div class="flow-list">${rows}</div>
     <div class="flow-legend">
       <span><strong>Fixed business rules:</strong> order tools, eligibility calculator, and input/output safety checks (always consistent).</span>
-      <span><strong>Small LLM (Fast):</strong> routine, high-volume turns — keeps speed high and cost low.</span>
-      <span><strong>Heavy LLM (Complex):</strong> multi-rule, exception, or sensitive turns that need deeper judgement.</span>
+      <span><strong>Routine requests:</strong> straightforward, high-volume turns — will use a fast, low-cost AI model once connected.</span>
+      <span><strong>Complex requests:</strong> multi-rule, exception, or sensitive turns — will use a stronger AI model once connected.</span>
       <span><strong>Offline test harness:</strong> replays 30 customer stories in CI before any code goes live.</span>
     </div>`;
 }
@@ -62,15 +62,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     .join("");
 
   const guardHtml = `<p>${data.guardrails.intro}</p>
-    <h3 class="kicker">Always-on rule checks (deterministic)</h3><ul>${data.guardrails.deterministic.map((x) => `<li>${x}</li>`).join("")}</ul>
-    <h3 class="kicker">Optional AI safety check (Layer 2)</h3><ul>${data.guardrails.llm_layer.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+    <h3 class="kicker">Always-on fixed checks</h3><ul>${data.guardrails.deterministic.map((x) => `<li>${x}</li>`).join("")}</ul>
+    <h3 class="kicker">Extra AI safety check (not in use today)</h3><ul>${data.guardrails.llm_layer.map((x) => `<li>${x}</li>`).join("")}</ul>`;
 
   const harnessHtml = data.harness_summary
     .map((h) => `<a href="/design/harness"><strong>${h.title}</strong></a><p>${h.plain}</p><code class="mono-tag">${h.command}</code>`)
     .join("<hr class='hairline' />");
 
   document.getElementById("archAccordions").innerHTML =
-    accordion("Model routing — where Small LLM vs Heavy LLM is used", routingHtml) +
+    accordion("Message sorting — routine vs complex requests", routingHtml) +
     accordion("Order & returns tools — what the desk can read and change", `<dl class="ledger">${toolsHtml}</dl>`) +
     accordion(
       "Policy library (RAG) — where POL, EXC, BND & SZ rules come from",

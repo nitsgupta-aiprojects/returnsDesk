@@ -1,4 +1,52 @@
 let sessionId = null;
+let slowNoticeTimer = null;
+let slowNoticeEl = null;
+
+function clearSlowNotice() {
+  if (slowNoticeTimer) {
+    clearTimeout(slowNoticeTimer);
+    slowNoticeTimer = null;
+  }
+  if (slowNoticeEl && slowNoticeEl.parentNode) {
+    slowNoticeEl.remove();
+  }
+  slowNoticeEl = null;
+}
+
+function startSlowNotice() {
+  clearSlowNotice();
+  slowNoticeTimer = setTimeout(() => {
+    const feed = document.getElementById("messages");
+    slowNoticeEl = document.createElement("p");
+    slowNoticeEl.className = "diagram-caption";
+    slowNoticeEl.id = "slowReplyNotice";
+    slowNoticeEl.textContent = "Still working on that…";
+    feed.appendChild(slowNoticeEl);
+    feed.scrollTop = feed.scrollHeight;
+  }, 5000);
+}
+
+function showChatError(message, restoreText) {
+  const feed = document.getElementById("messages");
+  const err = document.createElement("p");
+  err.className = "diagram-caption";
+  err.style.color = "var(--text-secondary)";
+  err.textContent = message;
+  feed.appendChild(err);
+  feed.scrollTop = feed.scrollHeight;
+  if (restoreText != null) {
+    document.getElementById("msgInput").value = restoreText;
+  }
+}
+
+async function fetchWithSlowNotice(url, options) {
+  startSlowNotice();
+  try {
+    return await fetch(url, options);
+  } finally {
+    clearSlowNotice();
+  }
+}
 
 function appendMessage(role, text) {
   const box = document.getElementById("messages");
@@ -25,20 +73,27 @@ async function loadScenarios() {
     btn.title = sc.description;
     btn.textContent = `${sc.label} · ${sc.badge}`;
     btn.addEventListener("click", async () => {
-      await resetChat(false);
-      document.getElementById("msgInput").value = sc.starter_message;
-      await sendMessage();
+      try {
+        await resetChat(false);
+        document.getElementById("msgInput").value = sc.starter_message;
+        await sendMessage();
+      } catch {
+        showChatError("The desk didn't respond. Please try again.", sc.starter_message);
+      }
     });
     bar.appendChild(btn);
   }
 }
 
 async function resetChat(showBanner = true) {
-  const res = await fetch("/api/reset", {
+  const res = await fetchWithSlowNotice("/api/reset", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ session_id: sessionId }),
   });
+  if (!res.ok) {
+    throw new Error("reset failed");
+  }
   const data = await res.json();
   sessionId = data.session_id;
   document.getElementById("sessionLabel").textContent = `SESSION · ${sessionId}`;
@@ -56,18 +111,25 @@ async function sendMessage() {
   input.value = "";
   appendMessage("user", text);
 
-  const res = await fetch("/api/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ session_id: sessionId, message: text }),
-  });
-  const data = await res.json();
-  sessionId = data.session_id;
-  document.getElementById("sessionLabel").textContent = `SESSION · ${sessionId}`;
-  appendMessage("agent", data.reply);
-  renderTrace(data.trace, data.session_summary);
-  if (!document.getElementById("traceDrawer").hidden) {
-    document.getElementById("traceBody").scrollTop = 0;
+  try {
+    const res = await fetchWithSlowNotice("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sessionId, message: text }),
+    });
+    if (!res.ok) {
+      throw new Error("chat failed");
+    }
+    const data = await res.json();
+    sessionId = data.session_id;
+    document.getElementById("sessionLabel").textContent = `SESSION · ${sessionId}`;
+    appendMessage("agent", data.reply);
+    renderTrace(data.trace, data.session_summary);
+    if (!document.getElementById("traceDrawer").hidden) {
+      document.getElementById("traceBody").scrollTop = 0;
+    }
+  } catch {
+    showChatError("The desk didn't respond. Please try again.", text);
   }
 }
 
@@ -134,6 +196,7 @@ function renderTrace(tr, summary) {
 
   const rt = tr.router || {};
   const tierCls = rt.tier === 1 ? "b-tier1" : "b-tier2";
+  const complexityBadge = rt.tier === 2 ? "Complex request" : "Routine request";
   const tb = tr.token_budget || {};
   const cites = tr.policy_citations || [];
   const tools = tr.tool_calls || [];
@@ -176,8 +239,9 @@ function renderTrace(tr, summary) {
       <div class="state-row">${stateHtml}</div>
     </div>
     <div class="trace-section">
-      <h3>Router</h3>
-      <span class="badge ${tierCls}">${rt.tier_name || "Tier ?"} · ${rt.model_label || ""}</span>
+      <h3>How complex was this message?</h3>
+      <span class="badge ${tierCls}">${complexityBadge}</span>
+      <p style="margin:8px 0 0;color:var(--text-secondary);font-size:13px;">Simulated. The desk chose which size of AI model would suit this message, but no AI model was called. Fixed rules wrote the reply.</p>
       <p style="margin:6px 0 0;color:var(--text-secondary);font-size:13px;">${rt.reason || ""}</p>
     </div>
     <div class="trace-section">
@@ -185,14 +249,15 @@ function renderTrace(tr, summary) {
       <p style="margin:0;font-size:13px;">${tr.reasoning_summary || "—"}</p>
     </div>
     <div class="trace-section">
-      <h3>Token budget</h3>
+      <h3>Estimated AI usage (simulated)</h3>
       <div class="meter-bar"><div class="meter-fill" style="width:${tb.budget_utilization_pct || 0}%"></div></div>
       <div class="kv-grid">
-        <div>Turn: <b>${tb.turn_total_tokens || 0}</b></div>
-        <div>Cum: <b>${tb.cumulative_tokens || 0} / ${tb.max_conversation_tokens || 8000}</b></div>
-        <div>Turn A$: <b>${Number(tb.turn_cost_aud || 0).toFixed(5)}</b></div>
-        <div>Session A$: <b>${Number(tb.cumulative_cost_aud || 0).toFixed(5)}</b></div>
+        <div>Estimated tokens, this message: <b>${tb.turn_total_tokens || 0}</b></div>
+        <div>Estimated tokens, this chat: <b>${tb.cumulative_tokens || 0} / ${tb.max_conversation_tokens || 8000}</b></div>
+        <div>Estimated cost, this message (A$): <b>${Number(tb.turn_cost_aud || 0).toFixed(5)}</b></div>
+        <div>Estimated cost, this chat (A$): <b>${Number(tb.cumulative_cost_aud || 0).toFixed(5)}</b></div>
       </div>
+      <p style="margin:8px 0 0;color:var(--text-secondary);font-size:13px;">What an AI model might have used. Nothing was charged.</p>
     </div>
     <div class="trace-section">
       <h3>Policy · ${tr.rag_mode || "—"}</h3>

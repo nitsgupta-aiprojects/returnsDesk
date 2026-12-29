@@ -2,7 +2,9 @@
 
 ReturnsDesk is a demo customer-service agent for **Harbour & Loom**, a fictional mid-size Australian apparel and lifestyle retailer (AUD pricing, Australia Post return labels, governed by Australian Consumer Law). It handles returns, exchanges and refund-status questions over chat and hands off to a human with full context whenever policy or safety boundaries require it.
 
-The project follows an **agent development lifecycle (ADLC)**: define scope, policy and evals before building the agent, then improve against **backend-verified outcomes**. Replies are written by fixed rules today; an AI conversation layer is in progress.
+**Status:** replies are written by fixed rules. AI model integration is in progress.
+
+The project follows an **agent development lifecycle (ADLC)**: define scope, policy and evals before building the agent, then improve against **backend-verified outcomes**.
 
 Live demo: https://returnsdesk.onrender.com
 
@@ -91,8 +93,7 @@ backend end-state, policy citations and deterministic checks, then runs two tool
 (A) one `create_return_label` timeout followed by a safe retry with the same idempotency key,
 (B) persistent timeout -> graceful escalation with verified order context. Full report: `evals/reports/day2_smoke_report.json`.
 
-Note: Day 2 uses a deterministic keyword-based language layer instead of an LLM, so the state machine and tool
-wiring can be tested without model variance. A live LLM layer is planned behind the same tool and policy contracts.
+Note: Day 2 uses fixed keyword-based language understanding so the state machine and tool wiring can be tested without model variance. AI model integration is in progress.
 
 ## Day 3 — running the RAG + guardrail checks
 

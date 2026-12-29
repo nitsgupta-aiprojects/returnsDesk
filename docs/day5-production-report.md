@@ -1,5 +1,7 @@
 # ReturnsDesk — Day 5 Production Readiness Report
 
+**Note:** routing tiers and token costs in this report were simulated; no AI model was called.
+
 **Date:** 2026-12-26  
 **Scope:** Observability & AU Privacy Act PII Scrubbing, Token Budgeting & Caching, 3-Tier LLM Router, Closed-Loop Feedback, 15 Multi-Turn Simulations, Cold 12-Case Held-Out Set Truth Test, and Live Web Chat + Trace Viewer UI.  
 **Runtime:** Pure Python standard library (zero required third-party dependencies).

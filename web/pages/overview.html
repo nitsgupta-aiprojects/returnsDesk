@@ -2,16 +2,18 @@
   <span class="kicker">ReturnsDesk</span>
   <h1>ReturnsDesk — an AI agent that handles returns end to end</h1>
   <p class="lede overview-hero-lede">A production-grade agentic solution that manages returns, authorises refunds, prints return labels and escalates to a human in the loop when required.</p>
-  <div class="overview-hero-actions">
-    <a class="btn-primary" href="/console">Try the live demo</a>
-    <a class="overview-secondary-link" href="#how-it-works">See how it works</a>
-  </div>
-  <p class="overview-cta-note">No sign-up. Sample orders provided.</p>
 </div>
 
-<section class="overview-section" aria-labelledby="agent-does">
+<section class="metric-banner overview-section" aria-labelledby="test-results-headline">
+  <span class="kicker">Test results</span>
+  <h2 id="test-results-headline">{{GOLDEN_PASSED}} of {{GOLDEN_TOTAL}} test conversations handled correctly</h2>
+  <p>Each one is checked against what changed in the order system, not how polite the reply sounded. On {{HELDOUT_TOTAL}} separate conversations kept aside until the end, {{HELDOUT_PASSED}} passed. That is the better guide to wording the desk hasn't seen before.</p>
+  <p class="diagram-caption">Today the desk runs on fixed store rules. An AI model for more natural conversation is being added.</p>
+  <p class="diagram-caption"><a href="/design/evals">See the test results</a> · <a href="/proof">Read the one-page summary</a></p>
+</section>
+
+<section class="overview-section" aria-label="What the agent does">
   <span class="kicker">What the agent does</span>
-  <h2 id="agent-does">Four jobs, one conversation</h2>
   <div class="overview-agent-cards">
     <article class="overview-agent-card">
       <h3>Checks eligibility</h3>
@@ -30,6 +32,9 @@
       <p>Hands over to a human in the loop when the case needs judgement, with full context attached.</p>
     </article>
   </div>
+  <p class="overview-agent-cta">
+    <a class="btn-primary" href="/console">Try the live demo</a>
+  </p>
 </section>
 
 <section class="overview-section" id="how-it-works" aria-labelledby="how-heading">
@@ -66,7 +71,6 @@
     <li>Faulty goods are handled under Australian Consumer Law, separate from change-of-mind returns.</li>
     <li>Every turn is traced — state, decision, tools used — visible in the console.</li>
     <li>Tested against a 30-case golden set judged on backend outcomes, not reply wording.</li>
-    {{EVAL_PASS_LINE}}
   </ul>
 </section>
 
@@ -91,10 +95,14 @@
     <li><a href="/design/evals">Evals</a> — golden set results and rubric (outcomes, not wording).</li>
     <li><a href="/design/harness">Harness</a> — smoke, regression, and merge gate commands.</li>
   </ul>
-  <p class="overview-routing-note">Small and frontier LLM routing with provider fallback, and deterministic fallback if the LLMs are unavailable.</p>
+  <p class="overview-routing-note">Message sorting as routine or complex is simulated today: fixed rules write every reply. AI model integration is in progress.</p>
 </section>
 
 <footer class="overview-page-footer">
   <p>Built by Nitin Gupta.</p>
   <p>Demo uses sample orders and mock data. No real payments are processed.</p>
+  <div class="overview-disclaimers" aria-label="Demo disclaimers">
+    <p>Fictional retailer environment — use sample orders only (e.g. HL-10001). Do not enter real payment details.</p>
+    <p>No sign-up. Sample orders provided.</p>
+  </div>
 </footer>
