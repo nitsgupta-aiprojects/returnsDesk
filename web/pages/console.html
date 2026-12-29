@@ -1,7 +1,6 @@
 <div class="editorial" style="margin-bottom:16px;">
   <span class="kicker">Customer care</span>
   <h1>Returns desk</h1>
-  <p class="lede">Live demo console. <strong>Explainability</strong> is the per-turn decision trace (verification, policy, tools) — use <em>View trace</em> after each message. Mock orders reset daily.</p>
 </div>
 <div class="workspace" id="workspace">
   <section class="returns-console" aria-label="Order support conversation">
@@ -13,28 +12,33 @@
       </div>
       <span class="mono-tag" id="sessionLabel">SESSION · new</span>
     </header>
-    <div class="scenario-strip" id="scenariosBar"></div>
     <div class="console-feed" id="messages">
       <div>
         <div class="msg-meta">SUPPORT DESK</div>
-        <div class="msg-agent"><p>Welcome to Harbour &amp; Loom order support. Pick a scenario or enter an order number to begin.</p></div>
+        <div class="msg-agent"><p>Welcome to Harbour &amp; Loom order support. Pick a scenario below or enter an order number to begin.</p></div>
       </div>
     </div>
-    <div class="feedback-bar">
-      <span id="feedbackStatus">Closed-loop feedback</span>
-      <span>
-        <button type="button" class="btn-secondary" onclick="sendFeedback('up')">Helpful</button>
-        <button type="button" class="btn-secondary" onclick="sendFeedback('down')">Flag for Golden Set</button>
-      </span>
-    </div>
-    <div style="display:flex;border-top:1px solid var(--border-hairline);">
-      <button type="button" class="btn-secondary" id="traceToggle" aria-expanded="false" aria-controls="traceDrawer" style="margin:8px;">View trace</button>
-      <button type="button" class="btn-secondary" onclick="resetChat()" style="margin:8px 8px 8px 0;">New session</button>
+    <div class="console-toolbar">
+      <button type="button" class="btn-secondary" id="traceToggle" aria-expanded="false" aria-controls="traceDrawer">View trace</button>
+      <button type="button" class="btn-secondary" onclick="resetChat()">New session</button>
     </div>
     <form class="console-input" onsubmit="event.preventDefault(); sendMessage();">
       <input id="msgInput" type="text" placeholder="Type order # or ask a question…" aria-label="Message" />
       <button type="submit" aria-label="Send message">SEND →</button>
     </form>
+    <div class="console-composer-extras">
+      <p class="scenario-kicker">Try</p>
+      <div class="scenario-strip" id="scenariosBar"></div>
+      <div class="console-feedback" role="group" aria-label="Rate this conversation">
+        <button type="button" class="icon-btn" onclick="sendFeedback('up')" aria-label="Helpful" title="Helpful">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>
+        </button>
+        <button type="button" class="icon-btn" onclick="sendFeedback('down')" aria-label="Flag for Golden Set" title="Flag for Golden Set">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 14V2M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>
+        </button>
+        <span class="feedback-status" id="feedbackStatus" aria-live="polite"></span>
+      </div>
+    </div>
   </section>
   <aside class="trace-drawer" id="traceDrawer" hidden aria-label="Decision trace">
     <header class="console-header">

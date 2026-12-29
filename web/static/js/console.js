@@ -101,7 +101,7 @@ async function resetChat(showBanner = true) {
   if (showBanner) {
     appendMessage("agent", "Fresh session with a clean mock database. How can we help with your order?");
   }
-  document.getElementById("feedbackStatus").textContent = "Closed-loop feedback";
+  document.getElementById("feedbackStatus").textContent = "";
 }
 
 async function sendMessage() {
@@ -135,7 +135,7 @@ async function sendMessage() {
 
 async function sendFeedback(rating) {
   if (!sessionId) {
-    document.getElementById("feedbackStatus").textContent = "Send a message before rating.";
+    document.getElementById("feedbackStatus").textContent = "Send a message first.";
     return;
   }
   const note =
@@ -150,8 +150,8 @@ async function sendFeedback(rating) {
   const data = await res.json();
   const fb = data.feedback;
   document.getElementById("feedbackStatus").textContent = fb.exported_as_candidate
-    ? `Exported Golden Set candidate (${fb.candidate_id})`
-    : "Thanks — feedback recorded.";
+    ? `Flagged for Golden Set (${fb.candidate_id})`
+    : "Thanks for the feedback.";
 }
 
 function buildDecisionLedger(tr) {
