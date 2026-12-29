@@ -144,7 +144,10 @@ class LLMRouter:
         state = getattr(session, "state", "identify")
 
         # 1. Adversarial, legal, abuse, or payment safety signals
-        if any(f.startswith(("prompt_injection", "legal_threat", "abuse", "card_number", "cvv", "bsb", "social_override")) for f in ig_flags):
+        if any(f.startswith((
+            "prompt_injection", "legal_or_accc_or_chargeback", "abuse",
+            "card_number", "cvv", "bsb", "account_number", "policy_override_request",
+        )) for f in ig_flags):
             signals.append("adversarial_or_safety")
 
         # 2. Multi-item order complexity
@@ -224,4 +227,74 @@ class LLMRouter:
             tier0_cost_usd=self._tier0_cost_usd(),
             complexity_signals=signals,
             live_api_used=live_api_used,
+        )
+
+    def route_pre_turn(self, session, masked_text: str, input_guardrail) -> RoutingDecision:
+        """Tier choice from pre-reply signals only (no turn_calls, no live OpenAI hook)."""
+        t0 = time.perf_counter()
+        signals: list[str] = []
+        ig_flags = list(getattr(input_guardrail, "triggers", []) or []) + list(
+            getattr(input_guardrail, "pii_detected", []) or []
+        )
+        order = getattr(session, "verified_order", None)
+        elig = getattr(session, "eligibility", None) or {}
+        all_cites = set(getattr(session, "citations_used", []) or [])
+        reason = getattr(session, "reason", None)
+        state = getattr(session, "state", "identify")
+
+        if any(f.startswith((
+            "prompt_injection", "legal_or_accc_or_chargeback", "abuse",
+            "card_number", "cvv", "bsb", "account_number", "policy_override_request",
+        )) for f in ig_flags):
+            signals.append("adversarial_or_safety")
+        if order and len(order.get("items", [])) > 1:
+            signals.append("multi_item_order")
+        if reason in ("faulty_damaged", "wrong_item") or "POL-04" in all_cites or "EXC-02" in all_cites:
+            signals.append("acl_faulty_override")
+        if "EXC-01" in all_cites:
+            signals.append("vip_grace_exception")
+        if "BND-01" in all_cites or state == "escalated":
+            signals.append("high_value_or_escalation")
+        if elig and not elig.get("eligible", True):
+            signals.append("policy_decline_or_conflict")
+        if getattr(session, "oos_fallback", False):
+            signals.append("out_of_stock_pivot")
+        if getattr(session, "consecutive_failures", 0) >= 2:
+            signals.append("repeated_friction")
+
+        if signals:
+            tier = 2
+            decision_reason = f"Would suit a stronger model because of: {', '.join(signals)}"
+        else:
+            tier = 1
+            if state in ("identify", "verify_order"):
+                decision_reason = "Greeting or verification step would suit a fast model"
+            else:
+                decision_reason = "Standard single-item returns flow would suit a fast model"
+
+        tier0_ms = max(55.0, (time.perf_counter() - t0) * 1000.0 + 55.0)
+        if tier == 1:
+            return RoutingDecision(
+                tier=1,
+                model_label=TIER1_MODEL,
+                reason=decision_reason,
+                estimated_latency_ms=tier0_ms + 210.0,
+                pricing_per_1m_in=TIER1_IN_PER_1M,
+                pricing_per_1m_out=TIER1_OUT_PER_1M,
+                tier0_latency_ms=tier0_ms,
+                tier0_cost_usd=self._tier0_cost_usd(),
+                complexity_signals=signals,
+                live_api_used=False,
+            )
+        return RoutingDecision(
+            tier=2,
+            model_label=TIER2_MODEL,
+            reason=decision_reason,
+            estimated_latency_ms=tier0_ms + 920.0,
+            pricing_per_1m_in=TIER2_IN_PER_1M,
+            pricing_per_1m_out=TIER2_OUT_PER_1M,
+            tier0_latency_ms=tier0_ms,
+            tier0_cost_usd=self._tier0_cost_usd(),
+            complexity_signals=signals,
+            live_api_used=False,
         )

@@ -6,7 +6,7 @@
 
 <section class="arch-diagram-wrap" aria-label="Overall architecture">
   <h2 class="kicker">One customer turn — end to end</h2>
-  <p class="diagram-caption">Every message is checked for safety, sorted as routine or complex (simulated today), guided through the fixed customer journey with real policies and order tools, and checked again before replying.</p>
+  <p class="diagram-caption">Every message is checked for safety, routed to a fast or stronger AI model when keys are configured (OpenRouter then Gemini), guided through the fixed customer journey with real policies and order tools, and checked again before replying. If AI is unavailable, fixed rules reply instead.</p>
 
   <figure class="turn-map" aria-label="Live conversation flow and offline testing">
     <figcaption class="kicker">Live conversation</figcaption>
@@ -21,7 +21,7 @@
 
       <div class="arch-stage arch-stage-router">
         <span class="arch-step-tag">02 · MESSAGE SORTING</span>
-        <strong>Routine or complex (simulated today)</strong>
+        <strong>Routine or complex (live AI when configured)</strong>
         <div class="arch-lanes">
           <div class="arch-lane">
             <span class="lane-tag lane-fast">Routine requests</span>

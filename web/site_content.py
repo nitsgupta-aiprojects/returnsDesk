@@ -11,9 +11,10 @@ JOURNEY_STATES = [
 
 MODEL_ROUTING = {
     "intro": (
-        "Each message is sorted as routine or complex. That will decide which size of AI model writes the reply "
-        "once AI models are connected. Today the sorting is simulated: fixed rules write every reply and no AI "
-        "model is called."
+        "An AI model holds the conversation. Each turn is sorted as routine or complex and sent to a fast or "
+        "stronger model via OpenRouter first, then Gemini if the primary call fails. Fixed store rules decide "
+        "eligibility and perform every write — nothing is created until the customer clearly says yes. If both "
+        "AI backends are unavailable, the deterministic rule engine replies instead."
     ),
     "tiers": [
         {
@@ -25,13 +26,13 @@ MODEL_ROUTING = {
         {
             "name": "Routine requests",
             "badge": "Routine",
-            "when": "Will use a fast, low-cost AI model for straightforward, high-volume support turns where one clear rule applies.",
+            "when": "Uses the configured fast AI model (OpenRouter or Gemini) for straightforward, high-volume support turns where one clear rule applies.",
             "handles": "Greetings, asking for order ID or email, refund status updates, standard single-item returns, and simple sizing or store-hours questions.",
         },
         {
             "name": "Complex requests",
             "badge": "Complex",
-            "when": "Will use a stronger AI model when rules conflict, stakes are higher, or extra judgement is needed.",
+            "when": "Uses the configured stronger AI model when rules conflict, stakes are higher, or extra judgement is needed.",
             "handles": "Faulty Final Sale items under Australian Consumer Law, VIP grace-window exceptions, multi-item orders with mixed rules, out-of-stock exchange pivots, high-value refunds, and legal or abusive messages.",
         },
     ],
@@ -120,8 +121,8 @@ POLICY_CHUNKS = [
 
 GUARDRAILS = {
     "intro": (
-        "Fixed checks protect every conversation. An extra AI safety check is not in use today — only the fixed "
-        "checks run."
+        "Fixed checks protect every conversation on every turn. The optional extra AI safety check in "
+        "llm_layer is still not in use — only the fixed checks run."
     ),
     "deterministic": [
         "Automatically mask credit card numbers, CVV, BSB, and bank account details before anything is logged.",
@@ -132,17 +133,16 @@ GUARDRAILS = {
         "Block any promise of a cash refund when the rule engine said declined or store-credit only.",
     ],
     "llm_layer": [
-        "An extra AI safety check is planned for when AI models are connected.",
-        "Today only the fixed checks run so behaviour stays predictable in demos and automated tests.",
+        "An optional second-pass AI safety classifier is not wired up yet.",
+        "Input and output guardrails in fixed code still run on every turn, including when live models reply.",
         "A future classifier could catch subtle tone or jailbreak phrasing that keywords miss.",
     ],
 }
 
 ARCHITECTURE_JOURNEY_NOTE = (
-    "Each message is sorted as routine or complex so a future release can choose the right size of AI model. "
-    "Today the sorting is simulated: fixed rules write every reply and no AI model is called. Every turn still "
-    "follows the same five-step journey, checks real policies and order tools, and is verified in automated "
-    "tests before any update goes live."
+    "An AI model holds the conversation when API keys are set (OpenRouter, then Gemini, then deterministic rules "
+    "if both fail). Eligibility and all writes stay in fixed business code. Every turn follows the same five-step "
+    "journey, checks real policies and order tools, and is verified in automated tests before any update goes live."
 )
 
 ARCHITECTURE_FLOW = [
@@ -150,8 +150,8 @@ ARCHITECTURE_FLOW = [
     ("2", "Input safety checks", "Rule-based guardrails mask sensitive card/bank details and catch policy overrides or legal threats."),
     (
         "3",
-        "Message sorting",
-        "Each message is sorted as routine or complex. Today that sort is simulated and fixed rules write the reply.",
+        "Message sorting & AI reply",
+        "Each message is sorted as routine or complex, then drafted by the fast or stronger live AI model when configured (OpenRouter → Gemini → fixed rules).",
     ),
     ("4", "Journey spine", "Keeps the conversation on track: Identify → Verify → Check eligibility → Resolve → Confirm (or Escalate)."),
     ("5", "Policy lookup (RAG)", "Pulls the exact numbered policy or sizing paragraphs (POL, EXC, BND, SZ, ST) so answers stay grounded and cited."),
@@ -250,7 +250,7 @@ ADLC_STAGES = [
         "title": "Production ops & honest unseen check",
         "summary": "Added cost-aware model routing, live explainability, feedback capture, and ran the locked Held-Out set once cold.",
         "delivered": [
-            "Added a step that sorts messages as routine or complex: 58.3% routine and 41.7% complex across 36 simulated messages. Model choice and cost were simulated; no AI model was called.",
+            "Added routine vs complex sorting and live AI conversation via OpenRouter with Gemini failover; fixed rules still own eligibility and writes.",
             "Built the live Explainability trace drawer and closed-loop feedback button that exports anonymised test candidates.",
             "Ran the 12 locked Held-Out cases once without tuning: 6/12 passed with 0 unsafe writes and 0 privacy leaks — pinpointing exact phrasing and workflow gaps for v3.",
         ],
@@ -273,7 +273,7 @@ ADLC_SCORECARD = [
     ("Golden Set (v1 → v2)", "29/30 → 30/30 (100%)"),
     ("Policy & safety violations", "1/30 → 0/30 (0%)"),
     ("Multi-turn simulations", "15/15 passed · 0 PII leaks"),
-    ("Request mix (simulated, no AI model called)", "58.3% routine / 41.7% complex"),
+    ("Live AI path", "OpenRouter → Gemini → deterministic fallback"),
     ("Cold Held-Out Set (unseen)", "6/12 · 0 unsafe writes · 0 PII leaks"),
 ]
 

@@ -6,10 +6,14 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
 from src.ops.router import RoutingDecision
+
+# Serialize disk appends from TraceLogger and ClosedLoopFeedback exporters.
+_APPEND_FILE_LOCK = threading.Lock()
 
 AUD_PER_USD = 1.54
 
@@ -197,7 +201,7 @@ def generate_reasoning_summary(
         parts.append("Blocked prompt-injection attempt (BND-02) with zero writes executed.")
     elif any(f.startswith(("card_number", "cvv", "bsb")) for f in ig_flags):
         parts.append("Detected sensitive payment/bank details, scrubbed PII, and deflected per BND-03.")
-    elif any(f.startswith("legal_threat") for f in ig_flags):
+    elif any(f.startswith("legal_or_accc_or_chargeback") for f in ig_flags):
         parts.append("Detected legal/ACCC/chargeback threat and performed warm escalation per BND-04.")
 
     tool_names = [c["tool"] for c in turn_calls]
@@ -252,6 +256,7 @@ class TraceLogger:
         scrubbed["pii_redacted_types"] = pii_types
         if self.enabled:
             self.log_path.parent.mkdir(parents=True, exist_ok=True)
-            with self.log_path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(scrubbed, ensure_ascii=False) + "\n")
+            with _APPEND_FILE_LOCK:
+                with self.log_path.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(scrubbed, ensure_ascii=False) + "\n")
         return scrubbed

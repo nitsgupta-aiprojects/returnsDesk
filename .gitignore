@@ -2,4 +2,6 @@ __pycache__/
 *.pyc
 logs/*.jsonl
 .env
-.env.*
+.env.local
+.env.*.local
+!.env.example

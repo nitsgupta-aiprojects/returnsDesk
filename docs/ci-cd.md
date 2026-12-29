@@ -5,7 +5,7 @@
 ```text
 PR → GitHub Actions (smoke → day3 → golden merge gate + web smoke)
    → merge to `main` (branch protection requires green CI)
-   → Render auto-deploys `main` (native GitHub integration)
+   → Render deploys `main` when CI checks pass (`autoDeployTrigger: checksPass`)
 ```
 
 Evals gate **agent** changes. Render only builds and runs `web/app.py`; it does not run the Golden Set.
@@ -51,20 +51,31 @@ Optionally: **Require a pull request before merging**, **Do not allow bypassing*
 
 After the first CI run on `main`, check names in the PR checks tab — adjust if GitHub displays slightly different labels.
 
-## Render (auto-deploy)
+## Render (deploy after CI)
 
 Connect Render to the same GitHub account and repo. Confirm:
 
 1. **Dashboard** → **returnsdesk** web service → **Settings**
 2. **Branch:** `main`
-3. **Auto-Deploy:** `Yes` (deploy on every push to `main`)
-4. **Build command:** `pip install -r requirements.txt`
-5. **Start command:** `python web/app.py`
-6. **Health check path:** `/api/health`
+3. **Auto-Deploy:** deploy when **checks pass** on `main` (Blueprint: `autoDeployTrigger: checksPass`)
+4. **Plan:** Starter (paid — no free-tier cold start)
+5. **Build command:** `pip install -r requirements.txt`
+6. **Start command:** `python web/app.py`
+7. **Health check path:** `/api/health`
 
-Blueprint [`render.yaml`](../render.yaml) sets `branch: main` and deploy settings.
+Blueprint [`render.yaml`](../render.yaml) sets `branch: main`, `plan: starter`, and `autoDeployTrigger: checksPass`.
 
-No GitHub Actions secret is required for Render deploy when using Render’s GitHub app. CI and deploy are **decoupled**: CI on PR/merge, Render deploys after push to `main`.
+### LLM environment variables (dashboard)
+
+[`render.yaml`](../render.yaml) declares these with `sync: false` so Blueprint creation prompts for values:
+
+- `OPENROUTER_API_KEY`, `GEMINI_API_KEY`
+- `RETURNS_DESK_FAST_MODEL`, `RETURNS_DESK_HEAVY_MODEL`
+- `GEMINI_FAST_MODEL`, `GEMINI_HEAVY_MODEL`
+
+**Important:** On an **existing** Blueprint, Render **ignores** `sync: false` updates — add or rotate these in the **Render Dashboard → Environment** manually. Removing all six disables live AI (`/api/health` → `mode: deterministic`).
+
+No GitHub Actions secret is required for Render deploy when using Render’s GitHub app. CI and deploy are **linked**: merges to `main` deploy only after the four CI checks pass.
 
 ### Cron (mock data reset)
 
@@ -76,4 +87,4 @@ The same blueprint defines **returnsdesk-daily-reset** cron. Ensure it is deploy
 |--------|-------------------|-----|
 | **GitHub** | `gh` as repo owner; branch protection on `main` | CI gates |
 | **Render** | Auto-deploy on `main` | Live demo |
-| **Optional** | LLM API keys on Render (when enabled) | Live AI chat |
+| **Render env** | Six LLM variables (see above) + OpenRouter spend limit | Live AI chat on https://returnsdesk.onrender.com |

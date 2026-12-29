@@ -2,22 +2,50 @@
 
 ReturnsDesk is a demo customer-service agent for **Harbour & Loom**, a fictional mid-size Australian apparel and lifestyle retailer (AUD pricing, Australia Post return labels, governed by Australian Consumer Law). It handles returns, exchanges and refund-status questions over chat and hands off to a human with full context whenever policy or safety boundaries require it.
 
-**Status:** replies are written by fixed rules. AI model integration is in progress.
+**Status:** When API keys are set on the host, an **AI model holds the conversation** (OpenRouter first, Gemini second). **Fixed store rules** decide eligibility and perform every write after explicit customer confirmation. Without keys, the **deterministic rule engine** replies. **Locally**, copy [`.env.example`](.env.example) to `.env` in the repo root (gitignored) or set variables in the shell. **Render** uses the dashboard only (no `.env` file on the server).
 
 The project follows an **agent development lifecycle (ADLC)**: define scope, policy and evals before building the agent, then improve against **backend-verified outcomes**.
 
-Live demo: https://returnsdesk.onrender.com
+**Live demo:** https://returnsdesk.onrender.com
 
 ## Live website (local or Render)
 
 Multi-section demo site: **Overview**, **Chatbot** (`/console`, explainability via decision trace), and **Agent design** subtabs — Process, Architecture, Evals, Harness (`/design/...`). Editorial warm-paper UI.
 
-```bash
+```powershell
 python web/app.py
 # open http://127.0.0.1:8765/
 ```
 
-Deploy with [Render Blueprint](render.yaml) (`HOST=0.0.0.0`, health check `/api/health`). **CI** runs on every PR ([`docs/ci-cd.md`](docs/ci-cd.md)); **Render auto-deploys `main`** after merge. Mock sessions reset daily at midnight Australia/Sydney.
+### Local LLM (optional)
+
+**Option A — `.env` file (recommended for local dev):**
+
+```powershell
+Copy-Item .env.example .env
+# Edit .env and paste your keys and model IDs
+python web/app.py
+```
+
+`web/app.py` loads `.env` on startup without overriding variables already set in the shell.
+
+**Option B — PowerShell only (same session):**
+
+```powershell
+$env:OPENROUTER_API_KEY = "your-key"
+$env:RETURNS_DESK_FAST_MODEL = "provider/model-id"
+$env:RETURNS_DESK_HEAVY_MODEL = "provider/model-id"
+$env:GEMINI_API_KEY = "your-key"
+$env:GEMINI_FAST_MODEL = "gemini-model-id"
+$env:GEMINI_HEAVY_MODEL = "gemini-model-id"
+python web/app.py
+```
+
+`GET /api/health` reports `"mode": "llm"` when at least one provider is configured, otherwise `"deterministic"`.
+
+**Turn the LLM off:** unset or remove all six variables above (local shell or Render env). No code change required.
+
+Deploy with [Render Blueprint](render.yaml) (`plan: starter`, `autoDeployTrigger: checksPass`, health check `/api/health`). **CI** must pass on `main` before Render deploys ([`docs/ci-cd.md`](docs/ci-cd.md)). Mock sessions reset daily at midnight Australia/Sydney.
 
 ## Core artifacts
 
@@ -93,7 +121,7 @@ backend end-state, policy citations and deterministic checks, then runs two tool
 (A) one `create_return_label` timeout followed by a safe retry with the same idempotency key,
 (B) persistent timeout -> graceful escalation with verified order context. Full report: `evals/reports/day2_smoke_report.json`.
 
-Note: Day 2 uses fixed keyword-based language understanding so the state machine and tool wiring can be tested without model variance. AI model integration is in progress.
+Note: Day 2 evals use fixed keyword-based understanding so the state machine and tool wiring can be tested without model variance. Live chat uses AI models when keys are configured; Golden Set CI still exercises the deterministic agent.
 
 ## Day 3 — running the RAG + guardrail checks
 

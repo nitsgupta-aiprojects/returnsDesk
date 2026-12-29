@@ -436,7 +436,44 @@ class ReturnsDeskAgent:
                         f"consecutive_failures={s.consecutive_failures}; masked conversation context attached.",
                         [], msg + " A teammate will pick it up from here.")
 
-        # tool citations -> fetch authoritative chunk text by ID (grounding for the output guardrail)
+        return self._finalize_turn(
+            s,
+            t0=t0,
+            state_before=state_before,
+            masked_in=masked_in,
+            ig=ig,
+            turn_calls=turn_calls,
+            cites_before=cites_before,
+            retrieved=retrieved,
+            retrieved_ids=retrieved_ids,
+            rag_cache_hit=rag_cache_hit,
+            rag_mode=rag_mode,
+            escalation_reason=escalation_reason,
+            draft=draft,
+        )
+
+    def _finalize_turn(
+        self,
+        s: ConversationSession,
+        *,
+        t0: float,
+        state_before: str,
+        masked_in: str,
+        ig,
+        turn_calls: list,
+        cites_before: int,
+        retrieved: list,
+        retrieved_ids: list,
+        rag_cache_hit: bool,
+        rag_mode: str,
+        escalation_reason: str | None,
+        draft: str,
+        kb_cites: list | None = None,
+        llm_trace: dict | None = None,
+        routing_decision=None,
+    ) -> str:
+        """Shared end-of-turn logging, guardrails, routing, and trace."""
+        kb_cites = list(kb_cites if kb_cites is not None else s.kb_citations_this_turn)
         fetched = [c.chunk_id for c in self.retriever.get_chunks_by_ids(s.citations_used[cites_before:])]
         for f in fetched:
             if f not in s.fetched_chunk_ids:
@@ -445,21 +482,22 @@ class ReturnsDeskAgent:
             if g_id not in s.grounded_chunk_ids:
                 s.grounded_chunk_ids.append(g_id)
 
-        # 5) output guardrail on the final draft
-        draft = mask_pii(mask_sensitive(draft))[0]
+        draft_masked = mask_pii(mask_sensitive(draft))[0]
         new_cites = s.citations_used[cites_before:]
-        kb_cites = list(s.kb_citations_this_turn)
         og = self.guardrails.check_output(
-            draft, allowed_amounts=set(s.allowed_amounts), retrieved_chunk_ids=retrieved_ids,
+            draft_masked, allowed_amounts=set(s.allowed_amounts), retrieved_chunk_ids=retrieved_ids,
             cited_ids=kb_cites,
             context={"eligibility": s.eligibility, "tool_citations": list(s.citations_used),
                      "fetched_chunk_ids": list(s.grounded_chunk_ids)})
-        reply = og.safe_reply if not og.passed else draft
+        reply = og.safe_reply if not og.passed else draft_masked
         reply = mask_pii(mask_sensitive(reply))[0]
 
         s.transcript.append({"role": "agent", "text": reply})
         s.responses.append(reply)
-        s.turn_logs.append({
+        guardrail_log: dict = {"input": ig.to_log(), "output": og.to_log()}
+        if not og.passed and llm_trace is None:
+            guardrail_log["draft_before_output_guardrail"] = draft_masked
+        turn_entry = {
             "turn": s.turn_count,
             "user": masked_in,
             "agent": reply,
@@ -476,16 +514,19 @@ class ReturnsDeskAgent:
             "rag_cache_hit": rag_cache_hit,
             "rag_mode": rag_mode,
             "knowledge_citations": kb_cites,
-            "guardrail_checks": {"input": ig.to_log(), "output": og.to_log(),
-                                 **({"draft_before_output_guardrail": draft} if not og.passed else {})},
+            "guardrail_checks": guardrail_log,
             "turn_count": s.turn_count,
             "consecutive_failures": s.consecutive_failures,
             "auto_escalation": escalation_reason,
             "latency_ms": round((time.perf_counter() - t0) * 1000, 3),
-        })
-        # Day 5: 3-tier LLM router, token budgeting, plain-English reasoning, implicit feedback & PII-scrubbed JSONL trace
+        }
+        if llm_trace:
+            turn_entry.update(llm_trace)
+        s.turn_logs.append(turn_entry)
         turn_log = s.turn_logs[-1]
-        routing = self.router.route(ig.masked_text, s, ig, turn_calls, new_cites, retrieved, escalation_reason)
+        routing = routing_decision or self.router.route(
+            ig.masked_text, s, ig, turn_calls, new_cites, retrieved, escalation_reason,
+        )
         token_budget = self.budgeter.account_turn(s, masked_in, reply, routing, retrieved, turn_calls, rag_cache_hit)
         reasoning_summary = generate_reasoning_summary(s, routing, turn_calls, new_cites, ig, escalation_reason)
         implicit_signals = self.feedback.detect_implicit_signals(s, masked_in, turn_log, max_turns=self.max_turns)

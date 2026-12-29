@@ -17,7 +17,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from src.ops.telemetry import PIIScrubber
+from src.ops.telemetry import PIIScrubber, _APPEND_FILE_LOCK
 
 _HUMAN_REQ_RE = re.compile(
     r"\b(human|real person|speak to (a |an )?(agent|manager|supervisor|person|someone)|"
@@ -162,6 +162,7 @@ class ClosedLoopFeedback:
         scrubbed, _ = PIIScrubber.scrub_obj(candidate_raw)
         if self.enabled:
             self.candidates_path.parent.mkdir(parents=True, exist_ok=True)
-            with self.candidates_path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(scrubbed, ensure_ascii=False) + "\n")
+            with _APPEND_FILE_LOCK:
+                with self.candidates_path.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(scrubbed, ensure_ascii=False) + "\n")
         return scrubbed
