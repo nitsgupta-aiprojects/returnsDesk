@@ -134,6 +134,18 @@ class MockBackend:
                 return r
         return None
 
+    def _sync_order_refund_from_returns(self, order_id: str) -> None:
+        """Aggregate refund fields from return_records for this order."""
+        refund_recs = [
+            r for r in self.return_records
+            if r["order_id"] == order_id and r.get("resolution") == "refund"
+        ]
+        if not refund_recs:
+            return
+        order = self.orders[order_id]
+        order["refund_status"] = "pending_dropoff"
+        order["refund_amount_aud"] = _money(sum(float(r["amount_aud"]) for r in refund_recs))
+
     def _check_idempotency(self, key, tool: str, params: dict):
         """Return an error envelope, a replay envelope, or None if the key is fresh."""
         if not key or not isinstance(key, str) or not IDEMPOTENCY_RE.match(key):
@@ -383,7 +395,8 @@ class MockBackend:
             return done(_err("INELIGIBLE", "Item not found in order."))
         if resolution not in ("refund", "store_credit"):
             return done(_err("INELIGIBLE", f"Unsupported resolution '{resolution}'."))
-        if self._existing_return_for(order_id, sku) is not None or order["return_status"] != "none":
+        if (self._existing_return_for(order_id, sku) is not None
+                or self._initial[order_id]["return_status"] != "none"):
             return done(_err("RETURN_ALREADY_EXISTS", "A return already exists for this item."))
         rules = self.evaluate_rules(order, item, reason, current_date, requested_resolution=resolution)
         if rules["escalation_required"] and rules["escalation_reason"] != "order_not_delivered":
@@ -404,12 +417,10 @@ class MockBackend:
                   "idempotency_key": idempotency_key, "tracking_number": tracking, "qr_url": qr}
         self.return_records.append(record)
         order["return_status"] = "label_created"
-        if resolution == "refund":
-            order["refund_status"] = "pending_dropoff"
-            order["refund_amount_aud"] = record["amount_aud"]
-        else:
+        if resolution != "refund":
             order["refund_status"] = "none"
             order["store_credit_pending"] = True
+        self._sync_order_refund_from_returns(order_id)
         order["resolution"] = resolution
         order["return_reason"] = reason
         order["postage_fee_aud"] = postage
@@ -512,7 +523,8 @@ class MockBackend:
         if customer_confirmed is not True:
             return done(_err("CONFIRMATION_REQUIRED",
                              "Explicit customer confirmation is required before booking an exchange."))
-        if self._existing_return_for(order_id, sku) is not None or order["return_status"] != "none":
+        if (self._existing_return_for(order_id, sku) is not None
+                or self._initial[order_id]["return_status"] != "none"):
             return done(_err("INELIGIBLE", "A return or exchange already exists for this item."))
         if self._write_timeout_before(tool):
             raise ToolTimeout(tool, committed=False)
@@ -527,10 +539,15 @@ class MockBackend:
                                     "idempotency_key": idempotency_key, "tracking_number": tracking,
                                     "qr_url": qr})
         order["return_status"] = "exchange_booked"
-        order["refund_status"] = "none"
         order["resolution"] = "exchange"
         order["reserved_sku"] = variant["sku"]
         order["postage_fee_aud"] = 0
+        self._sync_order_refund_from_returns(order_id)
+        has_refund = any(
+            r["order_id"] == order_id and r.get("resolution") == "refund" for r in self.return_records
+        )
+        if not has_refund:
+            order["refund_status"] = "none"
         res = {"ok": True, "exchange": {"exchange_id": eid, "reserved_sku": variant["sku"], "return_id": rid,
                                        "tracking_number": tracking, "qr_url": qr, "postage_fee_aud": 0,
                                        "already_existed": False}}

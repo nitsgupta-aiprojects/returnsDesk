@@ -26,6 +26,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Unit tests
+        run: python -m unittest discover -s tests -t .
       - name: Run Day 2 smoke eval
         run: python evals/run_smoke.py
 
