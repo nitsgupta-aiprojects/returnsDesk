@@ -92,7 +92,37 @@ async function sendFeedback(rating) {
     : "Thanks — feedback recorded.";
 }
 
+function buildDecisionLedger(tr) {
+  const cites = (tr.policy_citations || []).join(", ") || "None yet";
+  const tools = tr.tool_calls || [];
+  const toolSummary = tools.length
+    ? tools.map((t) => `${t.tool}(${t.ok ? "OK" : t.error_code || "ERR"})`).join(", ")
+    : "No tools on this turn";
+  const verify =
+    tr.state_after && tr.state_after !== "identify"
+      ? `Journey reached ${tr.state_after} after ${tr.state_before || "identify"}.`
+      : "Still gathering intent or verification details.";
+  const policy = cites !== "None yet" ? `Policy cited: ${cites}.` : "No policy citation recorded on this turn.";
+  const bs = tr.backend_state;
+  let action = toolSummary;
+  if (bs) {
+    if (bs.return_label_created) action = "Return label created after confirmation.";
+    else if (bs.exchange_booked) action = "Exchange booked after confirmation.";
+    else if (bs.escalation_ticket_created) action = "Escalation ticket raised with verified context.";
+    else action = `${toolSummary} — no write completed yet.`;
+  }
+  return [
+    { step: "01 / Verification &amp; state", detail: verify },
+    { step: "02 / Policy grounding", detail: policy },
+    { step: "03 / Tools &amp; outcome", detail: action },
+  ];
+}
+
 function renderTrace(tr, summary) {
+  const ledger = buildDecisionLedger(tr)
+    .map((e) => `<div class="row"><dt>${e.step}</dt><dd>${e.detail}</dd></div>`)
+    .join("");
+
   const states = ["identify", "verify_order", "check_eligibility", "resolve", "confirm", "escalated"];
   const stateHtml = states
     .map((s) => {
@@ -136,6 +166,10 @@ function renderTrace(tr, summary) {
   if (imp.length) sigHtml += imp.map((s) => `<span class="badge b-warn">${s}</span>`).join("");
 
   document.getElementById("traceBody").innerHTML = `
+    <div class="trace-section">
+      <h3>Explainability · this turn</h3>
+      <dl class="ledger" style="margin:0;">${ledger}</dl>
+    </div>
     <div class="trace-section">
       <h3>Journey · turn ${tr.turn} · ${tr.latency_ms}ms</h3>
       <p class="mono-tag">${tr.state_before} → ${tr.state_after}</p>
@@ -205,6 +239,8 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("traceToggle").addEventListener("click", () => {
     setTraceOpen(document.getElementById("traceDrawer").hidden);
   });
+  document.getElementById("traceBody").innerHTML =
+    '<p class="kicker">Send a message, then read the explainability ledger here — same fields auditors use, tied to this session.</p>';
   document.getElementById("traceClose").addEventListener("click", () => setTraceOpen(false));
   document.getElementById("traceDrawer").addEventListener("keydown", (e) => {
     if (e.key === "Escape") setTraceOpen(false);

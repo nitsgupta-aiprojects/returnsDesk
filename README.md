@@ -6,7 +6,7 @@ This repo is built as a **agent development Agent Development Lifecycle (ADLC)**
 
 ## Live website (local or Render)
 
-Multi-section demo site: **Overview**, **Chatbot** (`/console`), **Process**, **Explainability**, **Evals**, and **Harness**. Editorial warm-paper UI (not a generic AI chat skin).
+Multi-section demo site: **Overview**, **Chatbot** (`/console`, explainability via decision trace), and **Agent design** subtabs — Process, Architecture, Evals, Harness (`/design/...`). Editorial warm-paper UI.
 
 ```bash
 python web/app.py

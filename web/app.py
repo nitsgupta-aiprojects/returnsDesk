@@ -22,13 +22,15 @@ EVAL_RESULTS = ROOT / "evals" / "results_v1.json"
 
 sys.path.insert(0, str(ROOT))
 
-from web.render_pages import render  # noqa: E402
+from web.render_pages import legacy_redirect, render  # noqa: E402
 from web.site_content import (  # noqa: E402
     ADLC_PHASES,
+    ARCHITECTURE_LAYERS,
     HARNESS_COMMANDS,
     JOURNEY_STATES,
     MERGE_GATE,
     TOOLS,
+    TURN_FLOW,
 )
 from src.agent.core import ReturnsDeskAgent  # noqa: E402
 from src.tools.mock_backend import MockBackend  # noqa: E402
@@ -204,6 +206,13 @@ class ReturnsDeskHandler(BaseHTTPRequestHandler):
             self.end_headers()
             return
 
+        redirect = legacy_redirect(path)
+        if redirect:
+            self.send_response(302)
+            self.send_header("Location", redirect)
+            self.end_headers()
+            return
+
         page = render(path)
         if page is not None:
             self._send_bytes(200, page, "text/html; charset=utf-8")
@@ -229,6 +238,9 @@ class ReturnsDeskHandler(BaseHTTPRequestHandler):
                     "merge_gate": MERGE_GATE,
                 },
             )
+            return
+        if path == "/api/meta/architecture":
+            self._send_json(200, {"layers": ARCHITECTURE_LAYERS, "turn_flow": TURN_FLOW})
             return
         if path == "/api/trace/sample":
             sample = json.loads((FIXTURES / "sample_trace.json").read_text(encoding="utf-8"))

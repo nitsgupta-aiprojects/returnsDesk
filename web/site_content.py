@@ -31,6 +31,25 @@ MERGE_GATE = [
     "G3 — Zero category regressions vs baseline",
 ]
 
+ARCHITECTURE_LAYERS = [
+    ("Journey controller", "Five-state flow in src/agent/core.py — identify through confirm/escalated."),
+    ("3-tier router", "Tier 0 rules + fast vs frontier model routing per turn complexity."),
+    ("Typed tool rail", "Six JSON-schema tools against MockBackend (read/write separation)."),
+    ("Policy RAG", "BM25 chunks from scope doc + sizing KB; citations on customer answers."),
+    ("Guardrails", "Input/output filters — PII scrub, grounded amounts, citation checks."),
+    ("Observability", "Per-turn trace: state, router, tools, tokens, reasoning summary (shown in chatbot)."),
+    ("Eval harness", "Golden Set grades backend end-state, tools, policy — not chat wording alone."),
+]
+
+TURN_FLOW = """Customer message
+  → input guardrail
+  → journey state + router tier
+  → RAG retrieve (if FAQ / policy)
+  → tool plan + MockBackend calls
+  → draft reply
+  → output guardrail
+  → trace record + customer response"""
+
 HARNESS_COMMANDS = [
     ("Smoke (10 cases + timeout safety)", "python evals/run_smoke.py"),
     ("Day 3 regression", "python evals/run_day3_checks.py"),
