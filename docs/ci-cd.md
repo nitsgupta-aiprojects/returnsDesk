@@ -4,8 +4,8 @@
 
 ```text
 PR → GitHub Actions (smoke → day3 → golden merge gate + web smoke)
-   → merge to main (branch protection requires green CI)
-   → Render auto-deploys main (native GitHub integration)
+   → merge to `main` (branch protection requires green CI)
+   → Render auto-deploys `main` (native GitHub integration)
 ```
 
 Evals gate **agent** changes. Render only builds and runs `web/app.py`; it does not run the Golden Set.
@@ -26,15 +26,13 @@ Evals gate **agent** changes. Render only builds and runs `web/app.py`; it does 
 
 When you **intentionally** change agent behaviour and pass rate improves, update `evals/results_v1.json` in the same PR so the merge gate baseline stays honest.
 
-## One-time: GitHub CLI (personal account)
+## One-time: GitHub CLI
 
-`gh` on this machine may still be **company-github-user**. For repo admin tasks:
+Use the GitHub account that **owns** `nitsgupta-aiprojects/returnsDesk`:
 
 ```powershell
 gh auth login
-# GitHub.com → HTTPS → login as nitsgupta-aiprojects (add account, do not remove company if prompted)
-
-gh auth switch -u nitsgupta-aiprojects
+gh auth switch -u <owner-username>
 gh auth status
 ```
 
@@ -51,26 +49,11 @@ Requires **admin** on `nitsgupta-aiprojects/returnsDesk`.
 
 Optionally: **Require a pull request before merging**, **Do not allow bypassing**.
 
-**CLI** (after `gh auth switch -u nitsgupta-aiprojects`):
-
-```powershell
-gh api repos/nitsgupta-aiprojects/returnsDesk/branches/main/protection -X PUT `
-  -f required_status_checks[strict]=true `
-  -f required_status_checks[checks][]='{"context":"Smoke (10 + safety)","app_id":null}' `
-  -f required_status_checks[checks][]='{"context":"Day 3 regression","app_id":null}' `
-  -f required_status_checks[checks][]='{"context":"Golden Set (30) + merge gate","app_id":null}' `
-  -f required_status_checks[checks][]='{"context":"Web health smoke","app_id":null}' `
-  -f enforce_admins=true `
-  -f required_pull_request_reviews[dismiss_stale_reviews]=false `
-  -f required_pull_request_reviews[require_code_owner_reviews]=false `
-  -f restrictions=null
-```
-
 After the first CI run on `main`, check names in the PR checks tab — adjust if GitHub displays slightly different labels.
 
 ## Render (auto-deploy)
 
-You connected Render to **personal-github-user** GitHub. Confirm:
+Connect Render to the same GitHub account and repo. Confirm:
 
 1. **Dashboard** → **returnsdesk** web service → **Settings**
 2. **Branch:** `main`
@@ -79,7 +62,7 @@ You connected Render to **personal-github-user** GitHub. Confirm:
 5. **Start command:** `python web/app.py`
 6. **Health check path:** `/api/health`
 
-Blueprint [`render.yaml`](../render.yaml) also sets `branch: main` and `autoDeploy: true`.
+Blueprint [`render.yaml`](../render.yaml) sets `branch: main` and deploy settings.
 
 No GitHub Actions secret is required for Render deploy when using Render’s GitHub app. CI and deploy are **decoupled**: CI on PR/merge, Render deploys after push to `main`.
 
@@ -87,12 +70,10 @@ No GitHub Actions secret is required for Render deploy when using Render’s Git
 
 The same blueprint defines **returnsdesk-daily-reset** cron. Ensure it is deployed and shows successful runs after the web service URL exists.
 
-## Access the agent needs from you
+## Access needed for releases
 
-| System | What you do | Why |
-|--------|-------------|-----|
-| **GitHub** | `gh auth login` as **nitsgupta-aiprojects**; enable branch protection (above) | CI check names + block broken merges |
-| **Render** | Confirm auto-deploy on `main` (dashboard) | Deploy only after you merge |
-| **Optional** | Share Render deploy URL after first green deploy | README live badge |
-
-The agent can push workflow files via git (personal SSH). It **cannot** enable branch protection without your personal `gh` admin session.
+| System | What to configure | Why |
+|--------|-------------------|-----|
+| **GitHub** | `gh` as repo owner; branch protection on `main` | CI gates |
+| **Render** | Auto-deploy on `main` | Live demo |
+| **Optional** | LLM API keys on Render (when enabled) | Live AI chat |

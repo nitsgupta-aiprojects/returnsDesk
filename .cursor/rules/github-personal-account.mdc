@@ -1,26 +1,25 @@
 ---
-description: Use personal GitHub only — never CentKoala / company account
+description: Use the repo owner GitHub account for this workspace (not a company org)
 alwaysApply: true
 ---
 
-# GitHub identity for ReturnsDesk (IITM / personal)
+# GitHub identity for ReturnsDesk
 
-This repo lives under `REDACTED\returnsdesk` and must use the **personal** GitHub account tied to `REDACTED` (`nitsgupta-aiprojects/returnsDesk`).
+This project is hosted on **`nitsgupta-aiprojects/returnsDesk`**. Use the **personal** GitHub account that owns that namespace for commits, pushes, and `gh` commands in this workspace.
 
 ## Do
 
-- Git author: `REDACTED` (set via `includeIf` on `REDACTED/`).
-- Remote: `git@github-personal:nitsgupta-aiprojects/returnsDesk.git` (SSH host `github-personal`).
-- `gh` for this repo: `gh auth switch -u nitsgupta-aiprojects` before PR/issue commands, or always pass `-R nitsgupta-aiprojects/returnsDesk` and confirm the active account has write access.
+- Use the git author configured for this project directory (via local `includeIf` / workspace config).
+- Remote: `git@github-personal:nitsgupta-aiprojects/returnsDesk.git` when SSH host `github-personal` is configured.
+- `gh`: authenticate as the repo owner and pass `-R nitsgupta-aiprojects/returnsDesk` when needed.
 - Push/pull only to `nitsgupta-aiprojects/returnsDesk`.
 
 ## Do not
 
-- Do not change global `~/.gitconfig` `[user]` to personal email (company default must stay `REDACTED` / `company-github-user`).
-- Do not add remotes under `company-github-user` or use the company `gh` account for commits or pushes here.
-- Do not run `git push` to company org repos from this workspace.
+- Do not point this repo at a company org remote or push ReturnsDesk code to a company org.
+- Do not commit secrets (API keys, `.env`, cron secrets).
 
 ## If push or `gh` fails with auth
 
-1. Ensure the personal SSH public key is on the personal GitHub account (Settings → SSH keys).
-2. Run `gh auth login` with the personal account if not already added, then `gh auth switch -u nitsgupta-aiprojects`.
+1. Confirm the SSH key used for `github-personal` is on the GitHub account that owns `nitsgupta-aiprojects`.
+2. Run `gh auth login` for that account, then `gh auth switch` to the correct user.
