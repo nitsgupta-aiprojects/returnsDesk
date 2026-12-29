@@ -2,7 +2,7 @@ services:
   - type: web
     name: returnsdesk
     runtime: python
-    plan: free
+    plan: starter
     repo: https://github.com/nitsgupta-aiprojects/returnsDesk
     branch: main
     autoDeploy: true

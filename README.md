@@ -1,8 +1,10 @@
 # ReturnsDesk — Harbour & Loom Returns & Exchanges Agent
 
-ReturnsDesk is a demo customer-service agent for **Harbour & Loom**, a fictional mid-size Australian apparel and lifestyle retailer (AUD pricing, Australia Post return labels, governed by Australian Consumer Law). It handles returns, exchanges and refund-status questions over chat and voice, and hands off to a human with full context whenever policy or safety boundaries require it.
+ReturnsDesk is a demo customer-service agent for **Harbour & Loom**, a fictional mid-size Australian apparel and lifestyle retailer (AUD pricing, Australia Post return labels, governed by Australian Consumer Law). It handles returns, exchanges and refund-status questions over chat and hands off to a human with full context whenever policy or safety boundaries require it.
 
-This repo is built as a **agent development Agent Development Lifecycle (ADLC)** exercise: define scope, policy and evals *before* building the agent, then improve week over week against backend-verified outcomes.
+The project follows an **agent development lifecycle (ADLC)**: define scope, policy and evals before building the agent, then improve against **backend-verified outcomes**. Replies are written by fixed rules today; an AI conversation layer is in progress.
+
+Live demo: https://returnsdesk.onrender.com
 
 ## Live website (local or Render)
 
@@ -15,9 +17,9 @@ python web/app.py
 
 Deploy with [Render Blueprint](render.yaml) (`HOST=0.0.0.0`, health check `/api/health`). **CI** runs on every PR ([`docs/ci-cd.md`](docs/ci-cd.md)); **Render auto-deploys `main`** after merge. Mock sessions reset daily at midnight Australia/Sydney.
 
-## The 5 showable ADLC artifacts
+## Core artifacts
 
-| # | Artifact | File(s) | ADLC pillar it demonstrates |
+| # | Artifact | File(s) | ADLC stage |
 |---|---|---|---|
 | 1 | Scope, Policy & Architecture Spec v1.0 | [\`docs/scope-and-policy-v1.md\`](docs/scope-and-policy-v1.md) | **Discover & design** — customer-facing rules (\`POL-01..07\`), the internal "policy behind the policy" (\`EXC-01..03\`), hard boundaries (\`BND-01..05\`), conversation state flow, AU Privacy Act checklist, outcome metrics. |
 | 2 | Typed tool contracts | [\`docs/tool-contracts.md\`](docs/tool-contracts.md), [\`src/contracts/tool_schemas.json\`](src/contracts/tool_schemas.json) | **Build & integrate** — 6 typed tools with schemas, error codes, idempotency on writes, confirmation gates, timeouts and degradation. |
@@ -90,7 +92,7 @@ backend end-state, policy citations and deterministic checks, then runs two tool
 (B) persistent timeout -> graceful escalation with verified order context. Full report: `evals/reports/day2_smoke_report.json`.
 
 Note: Day 2 uses a deterministic keyword-based language layer instead of an LLM, so the state machine and tool
-wiring can be tested without model variance. Day 4 swaps in LLM routing behind the same interface.
+wiring can be tested without model variance. A live LLM layer is planned behind the same tool and policy contracts.
 
 ## Day 3 — running the RAG + guardrail checks
 

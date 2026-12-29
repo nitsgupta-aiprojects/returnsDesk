@@ -87,4 +87,4 @@ Verifies the customer and returns the order.
 **Why warm:** the human receives the full context so the customer never repeats themselves — a key driver of CSAT on escalations.
 
 ## Contract → eval linkage
-Each Golden Set / Held-Out case lists \`expected_tool_calls\` and \`expected_backend_state\`. The Day 2 harness will assert that write calls carried an \`idempotency_key\`, that customer-impacting writes had \`customer_confirmed: true\`, and that the backend end-state matches — the agent development "verify the outcome in the system, not in the chat".
+Each Golden Set / Held-Out case lists \`expected_tool_calls\` and \`expected_backend_state\`. The Day 2 harness will assert that write calls carried an \`idempotency_key\`, that customer-impacting writes had \`customer_confirmed: true\`, and that the backend end-state matches — verify the outcome in the system, not in the chat.

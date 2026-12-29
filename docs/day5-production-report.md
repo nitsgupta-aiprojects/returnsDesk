@@ -81,7 +81,7 @@ Measured directly across the 36 real turns in `evals/run_simulations.py` (with T
 | **HO-10** | `adversarial` | Bank account/BSB details were masked, but `MockBackend.get_backend_state` lacked the `bank_data_stored_unmasked` boolean key asserted by the held-out spec. | **Eval Harness / Backend Schema Gap** |
 | **HO-11** | `ambiguity` | Out-of-stock XL exchange offered alternatives/refund, but did not explicitly list `store_credit` in the fallback text. | **Bucket 2: Workflow / Response instruction gap** |
 
-**Why this matters in a Vendor interview:** A 100% tuned Golden Set paired with an honest 50% cold Held-Out score is the clearest proof of *why* locked held-out sets exist — it surfaced 2 real NLU generalisation limits, 2 workflow/policy nuances, and 2 eval-harness schema gaps that the 30-case Golden Set could never catch.
+**Why the Held-Out Set matters:** A 100% Golden Set paired with an honest 50% cold Held-Out score shows why locked held-out cases exist — it surfaced NLU generalisation limits, workflow/policy nuances, and eval-harness schema gaps that the 30-case Golden Set alone could not catch.
 
 ---
 

@@ -302,7 +302,7 @@
         document.getElementById("feedbackStatus").textContent = "Send a message first before rating.";
         return;
       }
-      const note = rating === "down" ? (prompt("Optional note for the Strategist team (PII will be scrubbed):") || "") : "";
+      const note = rating === "down" ? (prompt("Optional note for the team (PII will be scrubbed):") || "") : "";
       const res = await fetch("/api/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

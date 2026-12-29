@@ -9,7 +9,7 @@
 | Governing law | Australian Consumer Law (ACL), Competition and Consumer Act 2010 (Cth), Schedule 2 |
 | Privacy regime | Privacy Act 1988 (Cth) + Australian Privacy Principles (APPs); Notifiable Data Breaches scheme |
 | Fixed evaluation date | \`2026-12-23\` (all date math in evals is computed against this date) |
-| Owner | Strategist Lead (Agent Development) |
+| Owner | ReturnsDesk project |
 
 > **How to read this doc.** Each rule is a self-contained chunk with a stable ID (\`POL-*\`, \`EXC-*\`, \`BND-*\`). The agent must cite the IDs it relied on in every eligibility decision, and every eval case asserts the expected citations. A future policy change is a diff against one chunk, not a rewrite of the whole doc.
 
@@ -198,9 +198,9 @@ Principles:
 
 ---
 
-## 8. Business Metrics & outcome-based pricing alignment
+## 8. Business metrics (backend-verified outcomes)
 
-Outcome-based pricing is tied to **resolved outcomes**, so the metrics below are defined on **backend-verified events**, not on what the agent says.
+Outcome-based pricing and operations reporting should use **backend-verified events**, not chat text alone. The metrics below are defined that way.
 
 | Metric | Definition | Measurement source | v1 target |
 |---|---|---|---|
