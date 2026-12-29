@@ -212,7 +212,7 @@ class ReturnsDeskHandler(BaseHTTPRequestHandler):
 
         if path in ("/index.html",):
             self.send_response(302)
-            self.send_header("Location", "/console")
+            self.send_header("Location", "/")
             self.end_headers()
             return
 

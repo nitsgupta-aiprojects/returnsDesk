@@ -1,37 +1,100 @@
-<div class="hero-grid editorial">
-  <section>
-    <span class="kicker">ReturnsDesk · Agent development case study</span>
-    <h1>A returns desk that does the work.</h1>
-    <p class="lede">I built ReturnsDesk to take a customer from “Can I return this?” to a confirmed next step. It verifies the order, applies the retailer’s rules, and can create a return label, book an exchange, or open a support ticket in the demo order system.</p>
-    <a class="btn-primary" href="/console">Try the chatbot →</a>
-  </section>
-  <aside class="returns-guide" aria-labelledby="sample-return">
-    <h2 class="kicker" id="sample-return">Sample return slip · HL-10001</h2>
-    <dl>
-      <div class="row"><dt>Item</dt><dd>Linen shirt · A$89.00</dd></div>
-      <div class="row"><dt>Return postage</dt><dd>A$9.95</dd></div>
-      <div class="row"><dt>Estimated refund</dt><dd><strong>A$79.05</strong></dd></div>
-      <div class="row"><dt>Next step</dt><dd>Confirm in chat to create a demo return label.</dd></div>
-    </dl>
-  </aside>
+<div class="editorial overview-hero">
+  <span class="kicker">ReturnsDesk</span>
+  <h1>ReturnsDesk — an AI agent that handles returns end to end</h1>
+  <p class="lede overview-hero-lede">A production-grade agentic solution that manages returns, authorises refunds, prints return labels and escalates to a human in the loop when required.</p>
+  <div class="overview-hero-actions">
+    <a class="btn-primary" href="/console">Try the live demo</a>
+    <a class="overview-secondary-link" href="#how-it-works">See how it works</a>
+  </div>
+  <p class="overview-cta-note">No sign-up. Sample orders provided.</p>
 </div>
-<section class="overview-outcomes" aria-labelledby="desk-outcomes">
-  <span class="kicker">What the chatbot can do</span>
-  <h2 id="desk-outcomes">What happens after the customer asks?</h2>
-  <dl class="ledger">
-    <div class="row"><dt>Start or track a refund</dt><dd>Check eligibility, explain any deduction, and start an eligible refund return after confirmation. Customers can also check whether a refund is waiting for drop-off, inspection, or has been issued in the sample order.</dd></div>
-    <div class="row"><dt>Create a return label</dt><dd>After the customer confirms, create a demo label and provide a tracking reference and QR link. It shows the handoff to label printing or QR drop-off without issuing real postage.</dd></div>
-    <div class="row"><dt>Book an exchange</dt><dd>Check the requested size or colour before offering it. Reserve it after confirmation, or explain the available alternatives if it’s out of stock.</dd></div>
-    <div class="row"><dt>Hand off to a person</dt><dd>Open a support ticket with the context collected so far when the case needs human review. The customer is told what happens next.</dd></div>
-  </dl>
-  <p class="diagram-caption">Try a sample order and open <a href="/console?trace=1">View trace</a> to see which rules applied and what changed. The demo doesn’t move money or issue carrier labels.</p>
+
+<section class="overview-section" aria-labelledby="agent-does">
+  <span class="kicker">What the agent does</span>
+  <h2 id="agent-does">Four jobs, one conversation</h2>
+  <div class="overview-agent-cards">
+    <article class="overview-agent-card">
+      <h3>Checks eligibility</h3>
+      <p>Reads the order and applies the returns policy, including Australian Consumer Law for faulty goods.</p>
+    </article>
+    <article class="overview-agent-card">
+      <h3>Authorises refunds</h3>
+      <p>Calculates the correct refund amount and confirms with the customer before any money moves.</p>
+    </article>
+    <article class="overview-agent-card">
+      <h3>Prints return labels</h3>
+      <p>Creates the return label and tracking once the customer confirms.</p>
+    </article>
+    <article class="overview-agent-card">
+      <h3>Escalates intelligently</h3>
+      <p>Hands over to a human in the loop when the case needs judgement, with full context attached.</p>
+    </article>
+  </div>
 </section>
-<div class="index-links">
-  <span class="kicker">Agent design</span>
-  <a href="/design/process">Process</a>
-  <a href="/design/architecture">Architecture</a>
-  <a href="/design/evals">Evals</a>
-  <a href="/design/harness">Harness</a>
-  <a href="/design/adlc">ADLC</a>
-  <span class="kicker" style="flex-basis:100%;margin-top:8px;">Explainability lives in the chatbot trace — open <a href="/console?trace=1">View trace</a> after each turn.</span>
-</div>
+
+<section class="overview-section" id="how-it-works" aria-labelledby="how-heading">
+  <span class="kicker">How it works</span>
+  <h2 id="how-heading">From question to outcome</h2>
+  <div class="overview-flow-desktop" aria-hidden="false">
+    <div class="flow-journey overview-flow-journey">
+      <span class="flow-journey-step">Customer asks</span>
+      <span class="flow-arrow" aria-hidden="true">→</span>
+      <span class="flow-journey-step">Agent checks order and policy</span>
+      <span class="flow-arrow" aria-hidden="true">→</span>
+      <span class="flow-journey-step">Agent explains outcome with policy references</span>
+      <span class="flow-arrow" aria-hidden="true">→</span>
+      <span class="flow-journey-step">Customer confirms</span>
+      <span class="flow-arrow" aria-hidden="true">→</span>
+      <span class="flow-journey-step">Agent acts or escalates</span>
+    </div>
+  </div>
+  <ol class="overview-flow-mobile">
+    <li>Customer asks</li>
+    <li>Agent checks order and policy</li>
+    <li>Agent explains the outcome with policy references</li>
+    <li>Customer confirms</li>
+    <li>Agent acts (refund, label or exchange) or escalates to a human</li>
+  </ol>
+</section>
+
+<section class="overview-section overview-trust" aria-labelledby="trust-heading">
+  <span class="kicker">Why it can be trusted</span>
+  <h2 id="trust-heading">Proof, not promises</h2>
+  <ul class="overview-trust-list">
+    <li>Every decision cites the policy rule it used.</li>
+    <li>No refund or label is created without customer confirmation.</li>
+    <li>Faulty goods are handled under Australian Consumer Law, separate from change-of-mind returns.</li>
+    <li>Every turn is traced — state, decision, tools used — visible in the console.</li>
+    <li>Tested against a 30-case golden set judged on backend outcomes, not reply wording.</li>
+    {{EVAL_PASS_LINE}}
+  </ul>
+</section>
+
+<section class="overview-section" aria-labelledby="scenarios-heading">
+  <span class="kicker">Try these scenarios</span>
+  <h2 id="scenarios-heading">Open the live console</h2>
+  <ul class="overview-scenario-links">
+    <li><a href="/console">Change of mind within 30 days</a></li>
+    <li><a href="/console">Faulty item after 30 days (Consumer Law)</a></li>
+    <li><a href="/console">Exchange for a different size</a></li>
+    <li><a href="/console">A case that escalates to a human</a></li>
+  </ul>
+  <p class="diagram-caption">Use the scenario strip in the console to start with a sample message, or type your own.</p>
+</section>
+
+<section class="overview-section overview-reviewers" aria-labelledby="reviewers-heading">
+  <span class="kicker">For technical reviewers</span>
+  <h2 id="reviewers-heading">Design and verification</h2>
+  <ul class="overview-reviewer-links">
+    <li><a href="/design/process">Process</a> — journey, policies, and how the desk is built.</li>
+    <li><a href="/design/architecture">Architecture</a> — routing, tools, guardrails, and trace.</li>
+    <li><a href="/design/evals">Evals</a> — golden set results and rubric (outcomes, not wording).</li>
+    <li><a href="/design/harness">Harness</a> — smoke, regression, and merge gate commands.</li>
+  </ul>
+  <p class="overview-routing-note">Small and frontier LLM routing with provider fallback, and deterministic fallback if the LLMs are unavailable.</p>
+</section>
+
+<footer class="overview-page-footer">
+  <p>Built by Nitin Gupta.</p>
+  <p>Demo uses sample orders and mock data. No real payments are processed.</p>
+</footer>
