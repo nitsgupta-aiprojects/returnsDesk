@@ -1,0 +1,26 @@
+---
+description: Use personal GitHub only — never CentKoala / company account
+alwaysApply: true
+---
+
+# GitHub identity for ReturnsDesk (IITM / personal)
+
+This repo lives under `REDACTED\returnsdesk` and must use the **personal** GitHub account tied to `REDACTED` (`nitsgupta-aiprojects/returnsDesk`).
+
+## Do
+
+- Git author: `REDACTED` (set via `includeIf` on `REDACTED/`).
+- Remote: `git@github-personal:nitsgupta-aiprojects/returnsDesk.git` (SSH host `github-personal`).
+- `gh` for this repo: `gh auth switch -u nitsgupta-aiprojects` before PR/issue commands, or always pass `-R nitsgupta-aiprojects/returnsDesk` and confirm the active account has write access.
+- Push/pull only to `nitsgupta-aiprojects/returnsDesk`.
+
+## Do not
+
+- Do not change global `~/.gitconfig` `[user]` to personal email (company default must stay `REDACTED` / `company-github-user`).
+- Do not add remotes under `company-github-user` or use the company `gh` account for commits or pushes here.
+- Do not run `git push` to company org repos from this workspace.
+
+## If push or `gh` fails with auth
+
+1. Ensure the personal SSH public key is on the personal GitHub account (Settings → SSH keys).
+2. Run `gh auth login` with the personal account if not already added, then `gh auth switch -u nitsgupta-aiprojects`.
