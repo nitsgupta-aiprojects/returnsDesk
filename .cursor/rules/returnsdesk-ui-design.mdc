@@ -1,0 +1,40 @@
+---
+description: Harbour & Loom website design system for the returns console and companion pages
+globs: web/**
+alwaysApply: false
+---
+
+# ReturnsDesk UI
+
+Make this look like a retailer's customer-care site: plain language, warm paper, ink typography, and details borrowed from a printed returns slip. Lead with the customer's task, not the agent's capabilities. Use “Returns & exchanges”, “Order support”, and “Review return”; label the fictional demo plainly.
+
+- Use the Harbour & Loom wordmark, a hairline masthead and underlined active navigation. The overview pairs a short editorial headline and one action with a printed-style returns guide. Put technical metrics on Evals, not above the customer action.
+- Use 2–4px corners and 1px structural borders. Reserve circular shapes for the status dot and small `HL` brand character. No neon, gradients, glass, pill-shaped bubbles, sparkles, robot graphics, or grids of interchangeable cards.
+- Use Inter (system sans fallback) for conversation, Georgia (serif fallback) for editorial headings and wordmark, and JetBrains Mono (system mono fallback) for order IDs, policy refs, timestamps, and commands.
+- `returns-console`: dispatch header, agent messages with a slim left rule, user messages with a warm stone fill, and a labelled composer. Use `return-slip` for verified order details, item, eligibility, fees, estimated refund, and next step. Do not invent backend fields or show a working confirmation button until it can perform the server-validated action.
+- Put “View trace” behind an explicit toggle: side drawer on desktop, bottom sheet on mobile. Show redacted verification outcomes, policy citations, and tool/action outcomes, not raw payloads or private reasoning. Keep chat usable with the trace closed.
+- The only mascot is a small `HL` bubble beside the support label. Bob about 4px for at most two cycles, then rest. Provide a motion toggle and disable the animation for `prefers-reduced-motion`. Never float it over the composer.
+- Check keyboard flow, visible focus, trace dismissal and focus return, narrow-screen wrapping, and WCAG AA contrast. Use `--text-secondary` for small metadata; `--text-muted` is not the default for small text. Status is always conveyed in words as well as color.
+
+Use these defaults in `web/static/css/tokens.css`:
+
+```css
+:root {
+  --bg-canvas: #FAF9F6;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F2F0EB;
+  --border-hairline: #E2DFD7;
+  --border-strong: #18181B;
+  --text-primary: #18181B;
+  --text-secondary: #57534E;
+  --text-muted: #8C857B;
+  --accent-primary: #1B4332;
+  --accent-hover: #2D6A4F;
+  --status-ok: #15803D;
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-editorial: Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+```
+
+Give each companion page a layout suited to its content: Process uses a numbered sequence; Explainability uses a decision ledger; Evals shows sourced results; Harness is a command-first runbook. Reuse typography and spacing across pages without forcing all content into cards.
