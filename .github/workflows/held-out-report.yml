@@ -1,0 +1,27 @@
+# Informational generalization report — does not block merge/deploy.
+name: Held-out report
+
+on:
+  schedule:
+    - cron: "30 14 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  held-out:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Cold held-out set (12 cases)
+        run: python evals/run_held_out.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: held-out-${{ github.run_id }}
+          path: evals/held_out_results.json
+          retention-days: 30

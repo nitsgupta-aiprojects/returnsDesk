@@ -13,7 +13,7 @@ python web/app.py
 # open http://127.0.0.1:8765/
 ```
 
-Deploy with [Render Blueprint](render.yaml) (`HOST=0.0.0.0`, health check `/api/health`). **Mock sessions reset daily at midnight Australia/Sydney** (in-process scheduler + optional Render Cron hitting `POST /api/cron/reset-demo`) so visitors can retest the same sample orders.
+Deploy with [Render Blueprint](render.yaml) (`HOST=0.0.0.0`, health check `/api/health`). **CI** runs on every PR ([`docs/ci-cd.md`](docs/ci-cd.md)); **Render auto-deploys `main`** after merge. Mock sessions reset daily at midnight Australia/Sydney.
 
 ## The 5 showable ADLC artifacts
 

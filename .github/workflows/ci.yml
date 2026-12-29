@@ -1,0 +1,96 @@
+# ReturnsDesk CI — required before merge to main (pair with branch protection).
+# Render auto-deploys main after merge; it does not re-run these evals.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke (10 + safety)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Run Day 2 smoke eval
+        run: python evals/run_smoke.py
+
+  day3:
+    name: Day 3 regression
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: RAG, guardrails, smoke regression
+        run: python evals/run_day3_checks.py
+
+  golden-merge-gate:
+    name: Golden Set (30) + merge gate
+    needs: day3
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Full eval vs committed baseline
+        run: |
+          python evals/run_full_eval.py \
+            --baseline evals/results_v1.json \
+            --output evals/results_ci.json \
+            --label "ci-${{ github.sha }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results-${{ github.run_id }}
+          path: evals/results_ci.json
+          retention-days: 14
+
+  web-smoke:
+    name: Web health smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Start server and probe routes
+        env:
+          DISABLE_DAILY_RESET: "1"
+          RETURNS_DESK_QUIET: "1"
+          PORT: "8765"
+        run: |
+          python web/app.py &
+          SERVER_PID=$!
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -sf http://127.0.0.1:8765/api/health > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8765/api/health | grep '"ok"'
+          curl -sf http://127.0.0.1:8765/ | head -c 200
+          curl -sf http://127.0.0.1:8765/design/evals | head -c 200
+          kill $SERVER_PID || true
