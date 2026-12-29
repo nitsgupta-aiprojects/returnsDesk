@@ -932,3 +932,153 @@ button:focus-visible, a:focus-visible, input:focus-visible {
     grid-column: 2;
   }
 }
+
+/* Overview landing page */
+.overview-page .overview-hero {
+  margin-bottom: 8px;
+}
+
+.overview-page .overview-hero-lede {
+  max-width: 62ch;
+}
+
+.overview-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-bottom: 10px;
+}
+
+.overview-secondary-link {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--accent-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 10px 4px;
+}
+
+.overview-cta-note {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 0 0 8px;
+}
+
+.overview-section {
+  margin-top: clamp(28px, 5vw, 40px);
+  padding-top: 20px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.overview-section h2 {
+  margin: 6px 0 16px;
+  font: 700 22px/1.2 var(--font-editorial);
+}
+
+.overview-agent-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .overview-agent-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+.overview-agent-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  padding: 14px 16px;
+}
+
+.overview-agent-card h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.overview-agent-card p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.overview-flow-journey {
+  padding: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+}
+
+.overview-flow-mobile {
+  display: none;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.overview-flow-mobile li {
+  margin-bottom: 8px;
+  padding-left: 4px;
+}
+
+@media (max-width: 768px) {
+  .overview-flow-desktop {
+    display: none;
+  }
+  .overview-flow-mobile {
+    display: block;
+  }
+}
+
+.overview-trust-list,
+.overview-scenario-links,
+.overview-reviewer-links {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.55;
+  max-width: 62ch;
+}
+
+.overview-trust-list li,
+.overview-scenario-links li,
+.overview-reviewer-links li {
+  margin-bottom: 10px;
+}
+
+.overview-scenario-links a,
+.overview-reviewer-links a {
+  font-weight: 600;
+}
+
+.overview-reviewers {
+  padding-bottom: 8px;
+}
+
+.overview-routing-note {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  max-width: 58ch;
+}
+
+.overview-page-footer {
+  margin-top: 36px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-strong);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.overview-page-footer p {
+  margin: 0 0 8px;
+}
