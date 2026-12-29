@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
 
 from src.load_env import load_dotenv  # noqa: E402
 
@@ -26,8 +27,6 @@ STATIC_DIR = WEB_DIR / "static"
 FIXTURES = WEB_DIR / "fixtures"
 EVAL_RESULTS = ROOT / "evals" / "results_v1.json"
 GOLDEN_SET = ROOT / "evals" / "golden_set_v1.json"
-
-sys.path.insert(0, str(ROOT))
 
 from web.render_pages import legacy_redirect, render  # noqa: E402
 from web.site_content import (  # noqa: E402
