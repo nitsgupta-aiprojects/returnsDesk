@@ -53,11 +53,15 @@ class TestSiteContent(unittest.TestCase):
         evals = render("/design/evals").decode("utf-8")
         passed = str(_GOLDEN["passed"])
         total = str(_GOLDEN["total"])
-        for page in (home, proof, evals):
+        heldout_passed = str(_HELDOUT["passed"])
+        heldout_total = str(_HELDOUT["total"])
+        for page in (proof, evals):
             self.assertIn(passed, page)
             self.assertIn(total, page)
-        self.assertIn(str(_HELDOUT["passed"]), home)
-        self.assertIn(str(_HELDOUT["total"]), home)
+            self.assertIn(heldout_passed, page)
+            self.assertIn(heldout_total, page)
+        # Overview is marketing-first; detailed eval numbers live on /proof and /design/evals.
+        self.assertNotIn("{{GOLDEN_PASSED}}", home)
 
     def test_no_banned_marketing_strings_in_site_copy(self) -> None:
         blobs = [
