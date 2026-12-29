@@ -51,6 +51,18 @@ Optionally: **Require a pull request before merging**, **Do not allow bypassing*
 
 After the first CI run on `main`, check names in the PR checks tab — adjust if GitHub displays slightly different labels.
 
+## Render CLI (logs and deploys)
+
+On Windows, install from [render-oss/cli releases](https://github.com/render-oss/cli/releases) (e.g. `cli_*_windows_amd64.zip`) and run `%LOCALAPPDATA%\render-cli\render.exe`. Then:
+
+```powershell
+render login
+render services
+render logs -r <service-id> --tail
+```
+
+`render login` opens a browser; the agent cannot complete that step for you.
+
 ## Render (deploy after CI)
 
 Connect Render to the same GitHub account and repo. Confirm:

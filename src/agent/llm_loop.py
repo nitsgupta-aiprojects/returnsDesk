@@ -20,6 +20,7 @@ from src.llm.client import (
     LLMUnavailableError,
     ProviderError,
     available_providers,
+    chat_completion,
     mask_payment_data,
 )
 from src.ops.router import RoutingDecision
@@ -265,7 +266,7 @@ class LLMReturnsAgent:
         llm_call: Callable[..., ChatCompletionResult] | None = None,
     ) -> None:
         self.agent = agent or ReturnsDeskAgent(max_turns=24)
-        self._llm_call = llm_call
+        self._llm_call = llm_call if llm_call is not None else chat_completion
 
     def handle_turn(self, s: ConversationSession, text: str) -> str:
         ig = self.agent.guardrails.check_input(text)

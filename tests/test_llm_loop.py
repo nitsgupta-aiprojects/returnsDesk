@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from src.agent.core import ReturnsDeskAgent, contains_card_data
 from src.agent.llm_loop import LLMReturnsAgent
-from src.llm.client import ChatCompletionResult, ProviderError
+from src.llm.client import ChatCompletionResult, ProviderError, chat_completion
 
 
 def _tc(name: str, args: dict, tid: str = "c1") -> dict:
@@ -51,6 +51,10 @@ class ScriptedLLM:
 
 
 class LLMLoopTests(unittest.TestCase):
+    def test_default_llm_call_is_chat_completion(self) -> None:
+        agent = LLMReturnsAgent()
+        self.assertIs(agent._llm_call, chat_completion)
+
     def _agent(self, script: ScriptedLLM) -> LLMReturnsAgent:
         base = ReturnsDeskAgent(max_turns=24)
         return LLMReturnsAgent(agent=base, llm_call=script)
