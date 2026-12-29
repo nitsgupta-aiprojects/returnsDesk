@@ -79,7 +79,7 @@ No GitHub Actions secret is required for Render deploy when using Render’s Git
 
 ### Cron (mock data reset)
 
-The same blueprint defines **returnsdesk-daily-reset** cron. Ensure it is deployed and shows successful runs after the web service URL exists.
+The same blueprint defines **returnsdesk-daily-reset** cron. It calls `POST /api/cron/reset-demo` on the web service over Render’s **private network** (`RESET_BASE_URL` from `fromService` **`hostport`**, not `host`). Ensure cron and web are in the **same region** and the cron job shows successful runs after deploy.
 
 ## Access needed for releases
 

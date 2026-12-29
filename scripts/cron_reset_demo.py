@@ -7,16 +7,34 @@ import urllib.error
 import urllib.request
 
 
+def _request_base_url(raw: str) -> str:
+    """Build a URL prefix for the web service (Render private hostport or public host)."""
+    base = raw.strip().rstrip("/")
+    if base.startswith("http://") or base.startswith("https://"):
+        return base
+    # hostport from Render blueprint (internal private network), e.g. returnsdesk:10000
+    if ":" in base:
+        return f"http://{base}"
+    # Public hostname only, e.g. returnsdesk.onrender.com
+    return f"https://{base}"
+
+
 def main() -> int:
-    base = os.environ.get("RESET_BASE_URL", "").rstrip("/")
+    base = _request_base_url(os.environ.get("RESET_BASE_URL", ""))
     secret = os.environ.get("CRON_SECRET", "")
     if not base or not secret:
         print("RESET_BASE_URL and CRON_SECRET are required", file=sys.stderr)
         return 1
-    if not base.startswith("http"):
-        base = f"https://{base}"
     url = f"{base}/api/cron/reset-demo"
-    req = urllib.request.Request(url, method="POST", headers={"X-Cron-Secret": secret})
+    req = urllib.request.Request(
+        url,
+        data=b"{}",
+        method="POST",
+        headers={
+            "X-Cron-Secret": secret,
+            "Content-Type": "application/json",
+        },
+    )
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
             body = resp.read().decode("utf-8")
