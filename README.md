@@ -4,6 +4,17 @@ ReturnsDesk is a demo customer-service agent for **Harbour & Loom**, a fictional
 
 This repo is built as a **agent development Agent Development Lifecycle (ADLC)** exercise: define scope, policy and evals *before* building the agent, then improve week over week against backend-verified outcomes.
 
+## Live website (local or Render)
+
+Multi-section demo site: **Overview**, **Chatbot** (`/console`), **Process**, **Explainability**, **Evals**, and **Harness**. Editorial warm-paper UI (not a generic AI chat skin).
+
+```bash
+python web/app.py
+# open http://127.0.0.1:8765/
+```
+
+Deploy with [Render Blueprint](render.yaml) (`HOST=0.0.0.0`, health check `/api/health`). **Mock sessions reset daily at midnight Australia/Sydney** (in-process scheduler + optional Render Cron hitting `POST /api/cron/reset-demo`) so visitors can retest the same sample orders.
+
 ## The 5 showable ADLC artifacts
 
 | # | Artifact | File(s) | ADLC pillar it demonstrates |

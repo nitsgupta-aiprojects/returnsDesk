@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{PAGE_TITLE}} · Harbour &amp; Loom Returns Desk</title>
+  <link rel="stylesheet" href="/static/css/tokens.css" />
+  <link rel="stylesheet" href="/static/css/components.css" />
+</head>
+<body>
+  <header class="site-masthead">
+    <a class="wordmark" href="/">Harbour &amp; Loom</a>
+    <span class="kicker">Demo store · Australia</span>
+    <p class="demo-banner">Fictional retailer environment — use sample orders only (e.g. HL-10001). Do not enter real payment details.</p>
+  </header>
+  <nav class="site-nav" aria-label="Returns Desk sections">
+    <a href="/" {{NAV_OVERVIEW}}>Overview</a>
+    <a href="/console" {{NAV_CONSOLE}}>Chatbot</a>
+    <a href="/process" {{NAV_PROCESS}}>Process</a>
+    <a href="/explainability" {{NAV_EXPLAIN}}>Explainability</a>
+    <a href="/evals" {{NAV_EVALS}}>Evals</a>
+    <a href="/harness" {{NAV_HARNESS}}>Harness</a>
+  </nav>
+  <main class="site-main {{PAGE_CLASS}}">
+    {{CONTENT}}
+  </main>
+  <footer class="site-footer">
+    <span>Harbour &amp; Loom Returns Desk · ADLC portfolio demo</span>
+    <span id="resetMeta">Mock order data resets daily for retesting.</span>
+  </footer>
+  <script src="/static/js/site.js"></script>
+  {{EXTRA_SCRIPTS}}
+</body>
+</html>

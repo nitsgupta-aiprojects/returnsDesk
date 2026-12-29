@@ -1,0 +1,29 @@
+{
+  "order_id": "HL-10001",
+  "turn": 3,
+  "state_transition": "check_eligibility → resolve",
+  "decision_ledger": [
+    {
+      "step": "01 / Verification",
+      "detail": "Order HL-10001 matched olivia.martin@example.com and postcode 2000."
+    },
+    {
+      "step": "02 / Policy",
+      "detail": "POL-06 · Standard change-of-mind return within 30 days. A$9.95 postage applies."
+    },
+    {
+      "step": "03 / Action",
+      "detail": "Eligibility confirmed. No return label created until customer confirms."
+    }
+  ],
+  "router": {
+    "tier_name": "Tier 1 Fast",
+    "reason": "Single eligible item, no policy conflict."
+  },
+  "policy_citations": ["POL-06"],
+  "tool_calls": [
+    {"tool": "verify_customer_order", "ok": true},
+    {"tool": "get_order_details", "ok": true}
+  ],
+  "estimated_refund_aud": 79.05
+}

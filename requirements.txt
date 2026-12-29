@@ -1,0 +1,2 @@
+# ReturnsDesk — Python 3.11+ standard library only at runtime.
+# This file satisfies Render/Railway Python build detection; no pip packages required.

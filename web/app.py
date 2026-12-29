@@ -1,27 +1,39 @@
-"""ReturnsDesk Live Web Chat UI + Side-by-Side Trace Viewer (Day 5).
-
-Pure Python standard library HTTP server (default port 8765, configurable via PORT env var).
-
-Usage (from the returnsdesk repo root):
-    python3 web/app.py
-    # Then open http://localhost:8765 in your browser
-"""
+"""ReturnsDesk production website + returns console API (stdlib HTTP server)."""
 from __future__ import annotations
 
 import json
+import mimetypes
 import os
 import sys
 import threading
+import time
 import uuid
+from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB_DIR = Path(__file__).resolve().parent
+STATIC_DIR = WEB_DIR / "static"
+FIXTURES = WEB_DIR / "fixtures"
+EVAL_RESULTS = ROOT / "evals" / "results_v1.json"
+
 sys.path.insert(0, str(ROOT))
 
-from src.agent.core import ReturnsDeskAgent
-from src.tools.mock_backend import MockBackend
+from web.render_pages import render  # noqa: E402
+from web.site_content import (  # noqa: E402
+    ADLC_PHASES,
+    HARNESS_COMMANDS,
+    JOURNEY_STATES,
+    MERGE_GATE,
+    TOOLS,
+)
+from src.agent.core import ReturnsDeskAgent  # noqa: E402
+from src.tools.mock_backend import MockBackend  # noqa: E402
+
+SYDNEY = ZoneInfo("Australia/Sydney")
 
 SCENARIOS = [
     {
@@ -69,12 +81,18 @@ SCENARIOS = [
 ]
 
 
+def next_midnight_sydney(after: datetime | None = None) -> datetime:
+    now = after or datetime.now(SYDNEY)
+    return (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
 class SessionStore:
     """Thread-safe in-memory store for active web chat sessions."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._sessions: dict[str, tuple[MockBackend, ReturnsDeskAgent, object]] = {}
+        self.last_global_reset_at = datetime.now(SYDNEY).isoformat()
 
     def get_or_create(self, session_id: str | None = None):
         with self._lock:
@@ -95,25 +113,61 @@ class SessionStore:
             self._sessions[sid] = (backend, agent, session)
             return sid
 
+    def purge_all(self, reason: str = "scheduled") -> int:
+        with self._lock:
+            count = len(self._sessions)
+            self._sessions.clear()
+            self.last_global_reset_at = datetime.now(SYDNEY).isoformat()
+            if os.environ.get("RETURNS_DESK_QUIET") != "1":
+                print(f"[ReturnsDesk] Purged {count} session(s) — {reason}")
+            return count
+
+    def meta(self) -> dict:
+        with self._lock:
+            count = len(self._sessions)
+            last = self.last_global_reset_at
+        return {
+            "sessions_active": count,
+            "last_reset_at": last,
+            "next_reset_at": next_midnight_sydney().isoformat(),
+            "reset_timezone": "Australia/Sydney",
+        }
+
 
 STORE = SessionStore()
 
 
+def _daily_reset_loop() -> None:
+    while True:
+        now = datetime.now(SYDNEY)
+        wait = (next_midnight_sydney(now) - now).total_seconds()
+        time.sleep(max(wait, 60))
+        STORE.purge_all("daily midnight Australia/Sydney")
+
+
 class ReturnsDeskHandler(BaseHTTPRequestHandler):
-    server_version = "ReturnsDeskHTTP/1.0"
+    server_version = "ReturnsDeskHTTP/1.1"
 
     def log_message(self, fmt: str, *args) -> None:
         if os.environ.get("RETURNS_DESK_QUIET") != "1":
             super().log_message(fmt, *args)
 
-    def _send_json(self, status: int, payload: dict) -> None:
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    def _path(self) -> str:
+        return urlparse(self.path).path.rstrip("/") or "/"
+
+    def _query(self) -> dict:
+        return {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+
+    def _send_bytes(self, status: int, body: bytes, content_type: str, cache: str = "no-store") -> None:
         self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.end_headers()
         self.wfile.write(body)
+
+    def _send_json(self, status: int, payload: dict) -> None:
+        self._send_bytes(status, json.dumps(payload, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
 
     def _read_json(self) -> dict:
         length = int(self.headers.get("Content-Length", "0") or 0)
@@ -123,32 +177,117 @@ class ReturnsDeskHandler(BaseHTTPRequestHandler):
         except json.JSONDecodeError:
             return {}
 
+    def _send_static(self, rel: str) -> bool:
+        rel = unquote(rel)
+        if ".." in rel or rel.startswith("/"):
+            return False
+        path = (STATIC_DIR / rel).resolve()
+        if not path.is_file() or STATIC_DIR.resolve() not in path.parents:
+            return False
+        mime = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+        cache = "public, max-age=3600" if rel.startswith("css/") or rel.startswith("js/") else "no-store"
+        self._send_bytes(200, path.read_bytes(), mime, cache)
+        return True
+
     def do_GET(self) -> None:
-        if self.path in ("/", "/index.html"):
-            html = (WEB_DIR / "index.html").read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(html)))
-            self.end_headers()
-            self.wfile.write(html)
+        path = self._path()
+
+        if path.startswith("/static/"):
+            if self._send_static(path[len("/static/") :]):
+                return
+            self._send_json(404, {"error": "Not found"})
             return
-        if self.path == "/api/scenarios":
+
+        if path in ("/index.html",):
+            self.send_response(302)
+            self.send_header("Location", "/console")
+            self.end_headers()
+            return
+
+        page = render(path)
+        if page is not None:
+            self._send_bytes(200, page, "text/html; charset=utf-8")
+            return
+
+        if path == "/api/scenarios":
             self._send_json(200, {"scenarios": SCENARIOS})
             return
-        if self.path == "/api/health":
-            self._send_json(200, {"ok": True, "service": "ReturnsDesk Day 5"})
+        if path == "/api/health":
+            self._send_json(200, {"ok": True, "service": "ReturnsDesk", **STORE.meta()})
             return
+        if path == "/api/meta/demo-reset":
+            self._send_json(200, STORE.meta())
+            return
+        if path == "/api/meta/process":
+            self._send_json(
+                200,
+                {
+                    "journey_states": JOURNEY_STATES,
+                    "tools": TOOLS,
+                    "adlc_phases": ADLC_PHASES,
+                    "harness_commands": HARNESS_COMMANDS,
+                    "merge_gate": MERGE_GATE,
+                },
+            )
+            return
+        if path == "/api/trace/sample":
+            sample = json.loads((FIXTURES / "sample_trace.json").read_text(encoding="utf-8"))
+            self._send_json(200, sample)
+            return
+        if path == "/api/evals/summary":
+            data = json.loads(EVAL_RESULTS.read_text(encoding="utf-8"))
+            self._send_json(
+                200,
+                {
+                    "golden_set": data.get("golden_set"),
+                    "policy_version": data.get("policy_version"),
+                    "reference_date": data.get("reference_date"),
+                    "summary": data.get("summary"),
+                    "by_category": data.get("summary", {}).get("by_category"),
+                },
+            )
+            return
+        if path == "/api/evals/cases":
+            data = json.loads(EVAL_RESULTS.read_text(encoding="utf-8"))
+            category = self._query().get("category")
+            cases = data.get("cases", [])
+            if category:
+                cases = [c for c in cases if c.get("category") == category]
+            slim = [
+                {
+                    "id": c.get("id"),
+                    "title": c.get("title"),
+                    "category": c.get("category"),
+                    "passed": c.get("passed"),
+                    "rubric_avg": (c.get("rubric") or {}).get("average"),
+                }
+                for c in cases
+            ]
+            self._send_json(200, {"cases": slim})
+            return
+
         self._send_json(404, {"error": "Not found"})
 
     def do_POST(self) -> None:
+        path = self._path()
         data = self._read_json()
 
-        if self.path == "/api/reset":
+        if path == "/api/cron/reset-demo":
+            secret = os.environ.get("CRON_SECRET", "")
+            provided = self.headers.get("X-Cron-Secret", "")
+            if not secret or provided != secret:
+                self._send_json(403, {"error": "Forbidden"})
+                return
+            n = STORE.purge_all("render cron")
+            self._send_json(200, {"ok": True, "sessions_purged": n, **STORE.meta()})
+            return
+
+        if path == "/api/reset":
             sid = STORE.reset(data.get("session_id"))
             self._send_json(200, {"ok": True, "session_id": sid})
             return
 
-        if self.path == "/api/chat":
+        if path == "/api/chat":
             message = str(data.get("message", "")).strip()
             if not message:
                 self._send_json(400, {"error": "Message cannot be empty"})
@@ -191,7 +330,7 @@ class ReturnsDeskHandler(BaseHTTPRequestHandler):
             )
             return
 
-        if self.path == "/api/feedback":
+        if path == "/api/feedback":
             sid = data.get("session_id")
             rating = data.get("rating", "up")
             csat = data.get("csat")
@@ -211,15 +350,26 @@ class ReturnsDeskHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "Not found"})
 
 
+def _default_host() -> str:
+    if os.environ.get("HOST"):
+        return os.environ["HOST"]
+    if os.environ.get("RENDER") or os.environ.get("RAILWAY_ENVIRONMENT"):
+        return "0.0.0.0"
+    return "127.0.0.1"
+
+
 def main() -> None:
+    if os.environ.get("DISABLE_DAILY_RESET") != "1":
+        threading.Thread(target=_daily_reset_loop, name="daily-reset", daemon=True).start()
+
     port = int(os.environ.get("PORT", "8765"))
-    host = os.environ.get("HOST", "127.0.0.1")
+    host = _default_host()
     httpd = ThreadingHTTPServer((host, port), ReturnsDeskHandler)
-    print(f"ReturnsDesk Live Web Demo running at http://{host}:{port}")
+    print(f"ReturnsDesk running at http://{host}:{port}")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        print("\nShutting down ReturnsDesk Web Demo.")
+        print("\nShutting down ReturnsDesk.")
     finally:
         httpd.server_close()
 

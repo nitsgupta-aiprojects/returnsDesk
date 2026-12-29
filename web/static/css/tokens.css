@@ -1,0 +1,30 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
+
+:root {
+  --bg-canvas: #faf9f6;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f2f0eb;
+  --border-hairline: #e2dfd7;
+  --border-strong: #18181b;
+  --text-primary: #18181b;
+  --text-secondary: #57534e;
+  --text-muted: #8c857b;
+  --accent-primary: #1b4332;
+  --accent-hover: #2d6a4f;
+  --status-ok: #15803d;
+  --accent-wash: #e8f3ee;
+  --shadow-editorial: 4px 4px 0 rgba(24, 24, 27, 0.08);
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-editorial: Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --radius-sharp: 2px;
+  --radius-card: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

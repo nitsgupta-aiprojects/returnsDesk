@@ -1,0 +1,48 @@
+<div class="editorial" style="margin-bottom:16px;">
+  <span class="kicker">Customer care</span>
+  <h1>Returns desk</h1>
+  <p class="lede">Live demo console with optional decision trace. Session state is isolated; mock orders reset globally every day.</p>
+</div>
+<div class="workspace" id="workspace">
+  <section class="returns-console" aria-label="Order support conversation">
+    <header class="console-header">
+      <div class="header-title">
+        <button type="button" class="presence-bubble bob" id="presenceBtn" aria-label="Pause mascot motion" title="Order support">HL</button>
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>RETURNS &amp; EXCHANGES</span>
+      </div>
+      <span class="mono-tag" id="sessionLabel">SESSION · new</span>
+    </header>
+    <div class="scenario-strip" id="scenariosBar"></div>
+    <div class="console-feed" id="messages">
+      <div>
+        <div class="msg-meta">SUPPORT DESK</div>
+        <div class="msg-agent"><p>Welcome to Harbour &amp; Loom order support. Pick a scenario or enter an order number to begin.</p></div>
+      </div>
+    </div>
+    <div class="feedback-bar">
+      <span id="feedbackStatus">Closed-loop feedback</span>
+      <span>
+        <button type="button" class="btn-secondary" onclick="sendFeedback('up')">Helpful</button>
+        <button type="button" class="btn-secondary" onclick="sendFeedback('down')">Flag for Golden Set</button>
+      </span>
+    </div>
+    <div style="display:flex;border-top:1px solid var(--border-hairline);">
+      <button type="button" class="btn-secondary" id="traceToggle" aria-expanded="false" aria-controls="traceDrawer" style="margin:8px;">View trace</button>
+      <button type="button" class="btn-secondary" onclick="resetChat()" style="margin:8px 8px 8px 0;">New session</button>
+    </div>
+    <form class="console-input" onsubmit="event.preventDefault(); sendMessage();">
+      <input id="msgInput" type="text" placeholder="Type order # or ask a question…" aria-label="Message" />
+      <button type="submit" aria-label="Send message">SEND →</button>
+    </form>
+  </section>
+  <aside class="trace-drawer" id="traceDrawer" hidden aria-label="Decision trace">
+    <header class="console-header">
+      <span>Decision trace</span>
+      <button type="button" class="btn-secondary" id="traceClose">Close</button>
+    </header>
+    <div class="trace-scroll" id="traceBody">
+      <p class="kicker">Send a message to populate trace fields.</p>
+    </div>
+  </aside>
+</div>

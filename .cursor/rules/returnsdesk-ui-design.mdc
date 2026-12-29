@@ -38,3 +38,5 @@ Use these defaults in `web/static/css/tokens.css`:
 ```
 
 Give each companion page a layout suited to its content: Process uses a numbered sequence; Explainability uses a decision ledger; Evals shows sourced results; Harness is a command-first runbook. Reuse typography and spacing across pages without forcing all content into cards.
+
+Footer copy may reference daily mock-data reset times from `/api/meta/demo-reset` (Australia/Sydney).
