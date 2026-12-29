@@ -26,7 +26,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip
       - name: Run Day 2 smoke eval
         run: python evals/run_smoke.py
 
@@ -40,7 +39,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip
       - name: RAG, guardrails, smoke regression
         run: python evals/run_day3_checks.py
 
@@ -54,7 +52,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip
       - name: Full eval vs committed baseline
         run: |
           python evals/run_full_eval.py \
@@ -77,7 +74,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip
       - name: Start server and probe routes
         env:
           DISABLE_DAILY_RESET: "1"
