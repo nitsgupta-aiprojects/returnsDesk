@@ -104,8 +104,9 @@ CHANGE_MIND_RE = re.compile(
     r"(doesn'?t suit|don'?t like|changed my mind|change of mind|not what i wanted|doesn'?t fit)", re.I)
 
 YES_RE = re.compile(
-    r"^(yes|yep|yeah|yup|sure|ok|okay|please do|go ahead|confirm(ed)?|sounds good|perfect|do it)\b|"
-    r"\b(yes|yep|yeah|go ahead|confirm|sounds good|perfect)\b", re.I)
+    r"^(yes|yep|yeah|yup|sure|ok|okay|please do|go ahead|confirm(ed)?|approved?|proceed|"
+    r"sounds good|perfect|do it|that'?s fine|all good)\b|"
+    r"\b(yes|yep|yeah|go ahead|confirm(ed)?|approved?|proceed|sounds good|perfect)\b", re.I)
 NO_RE = re.compile(r"^(no|nope|nah|don'?t|do not|cancel|stop|not yet)\b", re.I)
 
 EXPLICIT_NEGATION_RE = re.compile(
@@ -1267,8 +1268,11 @@ class ReturnsDeskAgent:
     def _repeat_confirmation(self, s: ConversationSession) -> str:
         p = s.pending_action
         if p["action"] == "book_exchange":
-            return "Just to confirm: shall I book the exchange and create your free return label? Please reply yes to confirm."
-        return "Just to confirm: shall I create your return label? Please reply yes to confirm."
+            return (
+                "Just to confirm: shall I book the exchange and create your free return label? "
+                "Reply yes or approve to confirm."
+            )
+        return "Just to confirm: shall I create your return label? Reply yes or approve to confirm."
 
     def _execute_pending(self, s: ConversationSession, u: dict, turn_calls: list) -> str:
         p = dict(s.pending_action)

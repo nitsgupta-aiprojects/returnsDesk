@@ -270,14 +270,6 @@ a:hover { color: var(--accent-hover); }
   flex-shrink: 0;
 }
 
-.console-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 12px;
-  border-top: 1px solid var(--border-hairline);
-}
-
 .console-composer-extras {
   padding: 10px 12px 12px;
   border-top: 1px solid var(--border-hairline);
@@ -398,6 +390,32 @@ a:hover { color: var(--accent-hover); }
   cursor: pointer;
 }
 
+.console-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.console-footer-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.console-legal-footnote {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
 .console-feedback {
   display: flex;
   flex-wrap: wrap;
@@ -426,6 +444,11 @@ a:hover { color: var(--accent-hover); }
 
 .console-feedback .icon-btn:active {
   color: var(--accent-primary);
+}
+
+.console-footer-actions .feedback-status {
+  flex: 0 1 auto;
+  max-width: min(280px, 45vw);
 }
 
 .feedback-status {

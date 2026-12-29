@@ -31,7 +31,7 @@ class TestExplicitConfirmation(unittest.TestCase):
             self.assertFalse(is_explicit_confirmation(msg), msg)
 
     def test_clear_confirmations(self) -> None:
-        good = ["Yes", "yes please go ahead", "Yes create the label."]
+        good = ["Yes", "yes please go ahead", "Yes create the label.", "Approved", "proceed"]
         for msg in good:
             self.assertTrue(is_explicit_confirmation(msg), msg)
 

@@ -165,6 +165,10 @@ _CREATED_CLAIM_RE = re.compile(
     r"\b(label|return label|exchange).{0,30}\b(created|ready|booked|issued|done)\b", re.I
 )
 _QUESTION_SENT_RE = re.compile(r"[^.!?]*\?", re.M)
+_CONFIRM_ASK_RE = re.compile(
+    r"(shall i|just to confirm|go ahead).{0,180}(confirm|reply\s+['\"]?yes['\"]?|please\s+reply\s+yes)",
+    re.I | re.S,
+)
 
 
 class _TurnState:
@@ -232,13 +236,39 @@ def _confirmation_line(s: ConversationSession) -> str:
     el = s.eligibility or {}
     postage = el.get("postage_fee_aud", p.get("postage_fee_aud", 0))
     if p.get("action") == "book_exchange":
-        return f"Just to confirm: shall I book the exchange and create your free return label for {item_name}? Please reply yes to confirm."
+        return (
+            f"Just to confirm: shall I book the exchange and create your free return label for {item_name}? "
+            "Reply yes or approve to confirm."
+        )
     res = p.get("resolution", "refund")
     fee_note = f" A ${postage:.2f} return postage fee applies." if postage and res == "refund" else ""
     return (
         f"Just to confirm: shall I create your return label for {item_name} ({res.replace('_', ' ')})?{fee_note} "
-        "Please reply yes to confirm."
+        "Reply yes or approve to confirm."
     )
+
+
+def _last_agent_reply(s: ConversationSession) -> str:
+    for entry in reversed(s.transcript):
+        if entry.get("role") == "agent":
+            return str(entry.get("text") or "")
+    if getattr(s, "responses", None):
+        return str(s.responses[-1] or "")
+    return ""
+
+
+def _infer_resolution(last_agent: str, allowed: list[str]) -> str | None:
+    low = last_agent.lower()
+    if "store credit" in low and "store_credit" in allowed:
+        return "store_credit"
+    if "exchange" in low and "exchange" in allowed:
+        return "exchange"
+    if "refund" in low and "refund" in allowed:
+        return "refund"
+    for res in ("refund", "store_credit", "exchange"):
+        if res in allowed:
+            return res
+    return allowed[0] if allowed else None
 
 
 def _strip_questions(text: str) -> str:
@@ -278,6 +308,11 @@ class LLMReturnsAgent:
         if s.turn_count >= self.agent.max_turns:
             return self.agent.handle_turn(s, text)
 
+        self._reconcile_pending_before_confirmation(s, text)
+
+        if s.pending_action is not None:
+            return self.agent.handle_turn(s, text)
+
         s.turn_count += 1
         t0 = time.perf_counter()
         state_before = s.state
@@ -286,20 +321,6 @@ class LLMReturnsAgent:
         masked_in = mask_pii(mask_sensitive(text))[0]
         s.transcript.append({"role": "user", "text": masked_in})
         _append_llm_history(s, "user", text)
-
-        if s.pending_action is not None and is_explicit_confirmation(text):
-            reply = self.agent._execute_pending(s, u, turn_calls)
-            return self.agent._finalize_turn(
-                s, t0=t0, state_before=state_before, masked_in=masked_in, ig=ig,
-                turn_calls=turn_calls, cites_before=cites_before, retrieved=[],
-                retrieved_ids=[], rag_cache_hit=False, rag_mode="none",
-                escalation_reason=None, draft=reply,
-                llm_trace={"responder": "controller"},
-            )
-
-        if s.pending_action is not None and u["negative"]:
-            s.pending_action = None
-            s.state = "resolve"
 
         routing_pre = self.agent.router.route_pre_turn(s, ig.masked_text, ig)
         s._llm_tier = max(getattr(s, "_llm_tier", 0), routing_pre.tier)
@@ -360,6 +381,43 @@ class LLMReturnsAgent:
         if hasattr(s, "llm_chat_history") and s.llm_chat_history:
             s.llm_chat_history.pop()
         return self.agent.handle_turn(s, text)
+
+    def _reconcile_pending_before_confirmation(self, s: ConversationSession, text: str) -> None:
+        """If the model asked for yes in prose but skipped the write tool, restore pending_action."""
+        if s.pending_action is not None or not is_explicit_confirmation(text):
+            return
+        el = s.eligibility
+        if not s.verified_order_id or not el or not el.get("eligible"):
+            return
+        sku = s.selected_sku
+        order = s.verified_order or {}
+        open_items = [
+            it["sku"] for it in order.get("items", [])
+            if (s.verified_order_id, it["sku"]) not in s.completed_by_sku
+        ]
+        if not sku:
+            if len(open_items) != 1:
+                return
+            sku = open_items[0]
+        elif sku not in open_items:
+            return
+        last_agent = _last_agent_reply(s)
+        if s.state != "confirm" and not _CONFIRM_ASK_RE.search(last_agent):
+            return
+        allowed = list(el.get("allowed_resolutions") or [])
+        resolution = _infer_resolution(last_agent, allowed)
+        if resolution is None:
+            return
+        postage = el.get("postage_fee_aud", 0) if resolution == "refund" else 0
+        s.selected_sku = sku
+        s.state = "confirm"
+        s.pending_action = {
+            "action": "create_return_label",
+            "sku": sku,
+            "resolution": resolution,
+            "reason": s.reason or "change_of_mind",
+            "postage_fee_aud": postage,
+        }
 
     def _must_delegate_deterministic(self, s, ig, u) -> bool:
         if s.state == "escalated" or s.escalated:

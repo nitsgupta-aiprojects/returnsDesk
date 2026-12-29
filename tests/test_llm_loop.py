@@ -83,6 +83,48 @@ class LLMLoopTests(unittest.TestCase):
         self.assertIsNotNone(s.pending_action)
 
     @patch("src.agent.llm_loop.available_providers", return_value=["openrouter"])
+    def test_yes_after_llm_asked_confirm_without_tool(self, _ap) -> None:
+        """Model asked for yes in chat text but never called create_return_label."""
+        script = ScriptedLLM([_llm(text="unused")])
+        agent = self._agent(script)
+        s = agent.agent.new_session("t-orphan-yes")
+        s.verified_order_id = "HL-10001"
+        s.verified_order = agent.agent.backend.orders["HL-10001"]
+        s.selected_sku = "HL-SHT-101-M-WHT"
+        s.eligibility = {"eligible": True, "allowed_resolutions": ["refund"], "postage_fee_aud": 9.95}
+        s.transcript.append({
+            "role": "agent",
+            "text": "Shall I go ahead and create the return label for your item? Please reply yes to confirm.",
+        })
+        s.responses.append(s.transcript[-1]["text"])
+        agent.agent.backend.verified_orders.add("HL-10001")
+        agent.handle_turn(s, "Yes")
+        self.assertEqual(len(script.calls), 0)
+        self.assertEqual(len(agent.agent.backend.return_records), 1)
+
+    @patch("src.agent.llm_loop.available_providers", return_value=["openrouter"])
+    def test_approved_after_proposal_writes_without_llm(self, _ap) -> None:
+        script = ScriptedLLM([_llm(text="unused")])
+        agent = self._agent(script)
+        s = agent.agent.new_session("t-approved")
+        s.verified_order_id = "HL-10001"
+        s.verified_order = agent.agent.backend.orders["HL-10001"]
+        s.selected_sku = "HL-SHT-101-M-WHT"
+        s.state = "confirm"
+        s.eligibility = {"eligible": True, "allowed_resolutions": ["refund"], "postage_fee_aud": 9.95}
+        s.pending_action = {
+            "action": "create_return_label",
+            "sku": "HL-SHT-101-M-WHT",
+            "resolution": "refund",
+            "reason": "change_of_mind",
+            "postage_fee_aud": 9.95,
+        }
+        agent.agent.backend.verified_orders.add("HL-10001")
+        agent.handle_turn(s, "Approved")
+        self.assertEqual(len(script.calls), 0)
+        self.assertEqual(len(agent.agent.backend.return_records), 1)
+
+    @patch("src.agent.llm_loop.available_providers", return_value=["openrouter"])
     def test_yes_after_proposal_writes_without_llm(self, _ap) -> None:
         script = ScriptedLLM([_llm(text="unused")])
         agent = self._agent(script)
