@@ -1,9 +1,16 @@
 <div class="editorial">
   <span class="kicker">Agent design</span>
-  <h1>How we test the desk</h1>
-  <p class="lede">Eval harness replays scripted customer turns and grades backend mutations, not chat wording alone.</p>
+  <h1>Test harness</h1>
+  <p class="lede">Offline scripts pretend to be customers, run the real agent code, then compare the mock database to what we expected. GitHub Actions runs the same steps on every pull request.</p>
 </div>
-<dl class="ledger" id="harnessCommands"></dl>
-<h2 class="kicker" style="margin-top:24px;">Merge gate</h2>
-<ul id="mergeGate" style="padding-left:18px;color:var(--text-secondary);"></ul>
+
+<section class="arch-diagram-wrap">
+  <h2 class="kicker">Harness pipeline</h2>
+  <div class="harness-diagram" id="harnessDiagram"></div>
+</section>
+
+<section class="accordion-stack" id="harnessSteps"></section>
+
+<h2 class="kicker" style="margin-top:24px;">Merge gate (before we trust a new baseline)</h2>
+<ul id="mergeGate" class="plain-list"></ul>
 <script src="/static/js/harness.js"></script>

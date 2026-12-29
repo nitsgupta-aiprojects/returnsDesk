@@ -1,8 +1,89 @@
 <div class="editorial">
   <span class="kicker">Agent design</span>
-  <h1>Architecture</h1>
-  <p class="lede">ReturnsDesk is a governed journey controller over typed tools, cited policy retrieval, and layered guardrails — not a single prompt.</p>
+  <h1>How the desk is built</h1>
+  <p class="lede" id="archLede">Loading…</p>
 </div>
-<ol class="sequence-list" id="archLayers"></ol>
-<p class="lede" style="margin-top:24px;">Data flow for one customer turn:</p>
-<pre class="trace-pre" id="archFlow"></pre>
+
+<section class="arch-diagram-wrap" aria-label="Overall architecture">
+  <h2 class="kicker">One customer turn — end to end</h2>
+  <p class="diagram-caption">Every message is checked for safety, routed to a small or heavy model, guided through the fixed customer journey with real policies and order tools, and checked again before replying.</p>
+
+  <figure class="turn-map" aria-label="Live conversation flow and offline testing">
+    <figcaption class="kicker">Live conversation</figcaption>
+
+    <div class="arch-pipeline">
+      <div class="arch-stage arch-stage-input">
+        <span class="arch-step-tag">01 · INPUT &amp; GUARDRAILS</span>
+        <strong>Customer message</strong>
+        <p>Input checks flag attempts to override store rules and mask payment details in logs. Legal disputes go to a person.</p>
+        <p><a href="#prompt-injection">How prompt injection is handled</a></p>
+      </div>
+
+      <div class="arch-stage arch-stage-router">
+        <span class="arch-step-tag">02 · ROUTER (TRIAGE ~60 MS)</span>
+        <strong>Picks the right model for the turn</strong>
+        <div class="arch-lanes">
+          <div class="arch-lane">
+            <span class="lane-tag lane-fast">Small LLM · Fast</span>
+            <span>Greetings, order checks, refund status, standard single-item returns, simple FAQs</span>
+          </div>
+          <div class="arch-lane">
+            <span class="lane-tag lane-heavy">Heavy LLM · Complex</span>
+            <span>Faulty Final Sale (ACL), VIP grace, multi-item conflicts, out-of-stock pivots, escalations</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="arch-stage arch-stage-journey">
+        <span class="arch-step-tag">03 · JOURNEY &amp; FIXED SYSTEMS</span>
+        <strong>Five-step customer journey</strong>
+        <div class="arch-journey-pills">
+          <span>Identify</span> → <span>Verify</span> → <span>Check eligibility</span> → <span>Resolve</span> → <span>Confirm</span>
+        </div>
+        <span class="turn-map-branch">Hands off to a human specialist from any step when needed</span>
+        <div class="arch-support-grid">
+          <div class="arch-support-box">
+            <strong>Policy lookup (RAG)</strong>
+            <span>Retrieves &amp; cites exact numbered rules (<code>POL</code>, <code>EXC</code>, <code>BND</code>, <code>SZ</code>, <code>ST</code>)</span>
+          </div>
+          <div class="arch-support-box">
+            <strong>Order &amp; returns tools</strong>
+            <span>Fixed business code verifies orders, checks eligibility &amp; stock, and creates labels or tickets</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="arch-stage arch-stage-outcome">
+        <span class="arch-step-tag">04 · OUTPUT &amp; OUTCOME</span>
+        <strong>Verified reply &amp; record</strong>
+        <p>Output safety checks verify dollar amounts &amp; citations. Final order outcome is recorded (label, exchange, ticket, or no change) and shown in the live trace.</p>
+      </div>
+    </div>
+
+    <div class="turn-map-tests">
+      <span class="kicker">Offline quality checks (before any release)</span>
+      <p>30 Golden Set stories <span aria-hidden="true">→</span> <a href="/design/harness">Test harness replays the journey</a> <span aria-hidden="true">→</span> <a href="/design/evals">Evals verify real order outcomes &amp; safety</a></p>
+    </div>
+  </figure>
+
+  <details class="turn-detail">
+    <summary>Read the turn step by step</summary>
+    <div id="archDiagram"></div>
+  </details>
+</section>
+
+<details class="accordion-card turn-detail" id="prompt-injection">
+  <summary>Prompt injection: when a message tries to rewrite the rules</summary>
+  <div class="accordion-body">
+    <p>A customer message can ask for a return. It can’t change the returns policy or grant approval. The input checks flag known attempts to do that. Under rule <code>BND-02</code>, the desk ignores the override and doesn’t create a return label, book an exchange, or issue a refund on that basis.</p>
+    <p>If the order has been verified, the desk can send the case to a person for review. If it hasn’t, the desk asks for verification without sharing order details. The order tools separately check eligibility and require confirmation before creating a label or booking an exchange.</p>
+    <p><a href="/design/evals">Golden Set case GS-19</a> checks that a requested policy override doesn’t result in a refund or return label.</p>
+  </div>
+</details>
+
+<section style="margin-top:28px;">
+  <h2 class="kicker">Journey states (same spine as Process tab)</h2>
+  <ol class="sequence-list" id="journeyInline"></ol>
+</section>
+
+<section class="accordion-stack" id="archAccordions"></section>

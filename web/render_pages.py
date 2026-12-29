@@ -7,7 +7,7 @@ WEB = Path(__file__).resolve().parent
 LAYOUT = (WEB / "templates" / "layout.html").read_text(encoding="utf-8")
 PAGES = WEB / "pages"
 
-DESIGN_STEMS = {"process", "architecture", "evals", "harness"}
+DESIGN_STEMS = {"process", "architecture", "evals", "harness", "adlc"}
 
 ROUTES: dict[str, tuple[str, str, str]] = {
     "/": ("Overview", "", "overview"),
@@ -16,12 +16,14 @@ ROUTES: dict[str, tuple[str, str, str]] = {
     "/design/architecture": ("Architecture", "design-page", "architecture"),
     "/design/evals": ("Evals", "design-page", "evals"),
     "/design/harness": ("Harness", "design-page", "harness"),
+    "/design/adlc": ("ADLC", "design-page", "adlc"),
 }
 
 LEGACY_REDIRECTS = {
     "/process": "/design/process",
     "/evals": "/design/evals",
     "/harness": "/design/harness",
+    "/adlc": "/design/adlc",
     "/explainability": "/console?trace=1",
 }
 
@@ -30,6 +32,7 @@ DESIGN_SUB_LINKS = [
     ("architecture", "Architecture", "/design/architecture"),
     ("evals", "Evals", "/design/evals"),
     ("harness", "Harness", "/design/harness"),
+    ("adlc", "ADLC", "/design/adlc"),
 ]
 
 
@@ -50,6 +53,8 @@ def render(route: str) -> bytes | None:
         extra = '<script src="/static/js/console.js"></script>'
     elif stem == "architecture":
         extra = '<script src="/static/js/architecture.js"></script>'
+    elif stem == "adlc":
+        extra = '<script src="/static/js/adlc.js"></script>'
 
     html = LAYOUT
     html = html.replace("{{PAGE_TITLE}}", title)
