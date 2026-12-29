@@ -19,18 +19,28 @@ WEB_DIR = Path(__file__).resolve().parent
 STATIC_DIR = WEB_DIR / "static"
 FIXTURES = WEB_DIR / "fixtures"
 EVAL_RESULTS = ROOT / "evals" / "results_v1.json"
+GOLDEN_SET = ROOT / "evals" / "golden_set_v1.json"
 
 sys.path.insert(0, str(ROOT))
 
 from web.render_pages import legacy_redirect, render  # noqa: E402
 from web.site_content import (  # noqa: E402
     ADLC_PHASES,
-    ARCHITECTURE_LAYERS,
+    ADLC_SCORECARD,
+    ADLC_STAGES,
+    ARCHITECTURE_FLOW,
+    ARCHITECTURE_JOURNEY_NOTE,
+    GUARDRAILS,
     HARNESS_COMMANDS,
+    HARNESS_STEPS,
     JOURNEY_STATES,
     MERGE_GATE,
+    MODEL_ROUTING,
+    POLICY_CHUNKS,
+    POLICY_ORIGINS,
+    RUBRIC_EXPLAINER,
     TOOLS,
-    TURN_FLOW,
+    plain_case_description,
 )
 from src.agent.core import ReturnsDeskAgent  # noqa: E402
 from src.tools.mock_backend import MockBackend  # noqa: E402
@@ -187,7 +197,7 @@ class ReturnsDeskHandler(BaseHTTPRequestHandler):
         if not path.is_file() or STATIC_DIR.resolve() not in path.parents:
             return False
         mime = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
-        cache = "public, max-age=3600" if rel.startswith("css/") or rel.startswith("js/") else "no-store"
+        cache = "no-cache" if rel.startswith("css/") or rel.startswith("js/") else "no-store"
         self._send_bytes(200, path.read_bytes(), mime, cache)
         return True
 
@@ -235,12 +245,39 @@ class ReturnsDeskHandler(BaseHTTPRequestHandler):
                     "tools": TOOLS,
                     "adlc_phases": ADLC_PHASES,
                     "harness_commands": HARNESS_COMMANDS,
+                    "harness_steps": [{"title": s[0], "plain": s[1], "command": s[2]} for s in HARNESS_STEPS],
                     "merge_gate": MERGE_GATE,
+                    "architecture_flow": ARCHITECTURE_FLOW,
                 },
             )
             return
         if path == "/api/meta/architecture":
-            self._send_json(200, {"layers": ARCHITECTURE_LAYERS, "turn_flow": TURN_FLOW})
+            self._send_json(
+                200,
+                {
+                    "journey_note": ARCHITECTURE_JOURNEY_NOTE,
+                    "journey_states": JOURNEY_STATES,
+                    "model_routing": MODEL_ROUTING,
+                    "flow": ARCHITECTURE_FLOW,
+                    "tools": [{"id": t[0], "kind": t[1], "description": t[2]} for t in TOOLS],
+                    "policy_origins": [{"prefix": p[0], "name": p[1], "story": p[2]} for p in POLICY_ORIGINS],
+                    "policy_chunks": [{"id": p[0], "title": p[1], "summary": p[2]} for p in POLICY_CHUNKS],
+                    "guardrails": GUARDRAILS,
+                    "harness_summary": [{"title": s[0], "plain": s[1], "command": s[2]} for s in HARNESS_STEPS],
+                },
+            )
+            return
+        if path == "/api/meta/adlc":
+            self._send_json(
+                200,
+                {
+                    "stages": ADLC_STAGES,
+                    "scorecard": ADLC_SCORECARD,
+                },
+            )
+            return
+        if path == "/api/meta/rubric":
+            self._send_json(200, RUBRIC_EXPLAINER)
             return
         if path == "/api/trace/sample":
             sample = json.loads((FIXTURES / "sample_trace.json").read_text(encoding="utf-8"))
@@ -261,21 +298,28 @@ class ReturnsDeskHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/evals/cases":
             data = json.loads(EVAL_RESULTS.read_text(encoding="utf-8"))
+            golden = json.loads(GOLDEN_SET.read_text(encoding="utf-8"))
+            golden_by_id = {c["id"]: c for c in golden.get("cases", [])}
             category = self._query().get("category")
             cases = data.get("cases", [])
             if category:
                 cases = [c for c in cases if c.get("category") == category]
-            slim = [
-                {
-                    "id": c.get("id"),
-                    "title": c.get("title"),
-                    "category": c.get("category"),
-                    "passed": c.get("passed"),
-                    "rubric_avg": (c.get("rubric") or {}).get("average"),
-                }
-                for c in cases
-            ]
-            self._send_json(200, {"cases": slim})
+            slim = []
+            for c in cases:
+                g = golden_by_id.get(c.get("id"), {})
+                slim.append(
+                    {
+                        "id": c.get("id"),
+                        "title": c.get("title"),
+                        "category": c.get("category"),
+                        "passed": c.get("passed"),
+                        "rubric_avg": (c.get("rubric") or {}).get("average"),
+                        "smoke_subset": g.get("smoke_subset", False),
+                        "plain_description": plain_case_description(g) if g else c.get("title"),
+                        "mock_order_id": g.get("mock_order_id"),
+                    }
+                )
+            self._send_json(200, {"cases": slim, "rubric": RUBRIC_EXPLAINER})
             return
 
         self._send_json(404, {"error": "Not found"})

@@ -1,16 +1,19 @@
 <div class="editorial">
   <span class="kicker">Agent design</span>
   <h1>Golden Set results</h1>
-  <p class="lede">Offline evaluation against <code class="mono-tag">golden_set_v1.json</code>. Pass requires backend end-state, tools, policy, and deterministic checks.</p>
+  <p class="lede">Thirty scripted customer stories. A case <strong>passes</strong> when the mock order database and safety rules match expectations — not when the reply sounds nice alone.</p>
 </div>
 <div class="metric-banner" id="evalHeadline">Loading…</div>
 <table class="data-table" aria-label="Results by category">
   <thead><tr><th>Category</th><th>Passed</th><th>Pass rate</th><th>Avg rubric</th></tr></thead>
   <tbody id="categoryRows"></tbody>
 </table>
-<h2 class="kicker" style="margin-top:24px;">Cases</h2>
-<table class="data-table" aria-label="Golden set cases">
-  <thead><tr><th>ID</th><th>Title</th><th>Category</th><th>Result</th><th>Rubric</th></tr></thead>
-  <tbody id="caseRows"></tbody>
-</table>
+
+<details class="accordion-card" open>
+  <summary>What does “rubric” mean?</summary>
+  <div class="accordion-body" id="rubricExplainer">Loading…</div>
+</details>
+
+<h2 class="kicker" style="margin-top:24px;">Test cases (click to expand)</h2>
+<div class="case-accordion-stack" id="caseList"></div>
 <script src="/static/js/evals.js"></script>

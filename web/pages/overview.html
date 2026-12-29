@@ -1,24 +1,37 @@
 <div class="hero-grid editorial">
   <section>
-    <span class="kicker">Customer care</span>
-    <h1>Returns &amp;<br />exchanges</h1>
-    <p class="lede">Start a return, check a refund, or find out if you can exchange an item. Behind the desk: a governed agent with evals, traceability, and production-style guardrails.</p>
-    <a class="btn-primary" href="/console">Open returns desk →</a>
+    <span class="kicker">ReturnsDesk · Agent development case study</span>
+    <h1>A returns desk that does the work.</h1>
+    <p class="lede">I built ReturnsDesk to take a customer from “Can I return this?” to a confirmed next step. It verifies the order, applies the retailer’s rules, and can create a return label, book an exchange, or open a support ticket in the demo order system.</p>
+    <a class="btn-primary" href="/console">Try the chatbot →</a>
   </section>
-  <aside class="returns-guide">
-    <div class="kicker" style="color:var(--accent-primary);margin-bottom:10px;">Returns guide</div>
+  <aside class="returns-guide" aria-labelledby="sample-return">
+    <h2 class="kicker" id="sample-return">Sample return slip · HL-10001</h2>
     <dl>
-      <div class="row"><dt>Have ready</dt><dd>Order number (e.g. <code class="mono-tag">HL-10001</code>)</dd></div>
-      <div class="row"><dt>Standard window</dt><dd>30 days for eligible full-price items</dd></div>
-      <div class="row"><dt>Before you confirm</dt><dd>Review postage deduction and refund estimate</dd></div>
+      <div class="row"><dt>Item</dt><dd>Linen shirt · A$89.00</dd></div>
+      <div class="row"><dt>Return postage</dt><dd>A$9.95</dd></div>
+      <div class="row"><dt>Estimated refund</dt><dd><strong>A$79.05</strong></dd></div>
+      <div class="row"><dt>Next step</dt><dd>Confirm in chat to create a demo return label.</dd></div>
     </dl>
   </aside>
 </div>
+<section class="overview-outcomes" aria-labelledby="desk-outcomes">
+  <span class="kicker">What the chatbot can do</span>
+  <h2 id="desk-outcomes">What happens after the customer asks?</h2>
+  <dl class="ledger">
+    <div class="row"><dt>Start or track a refund</dt><dd>Check eligibility, explain any deduction, and start an eligible refund return after confirmation. Customers can also check whether a refund is waiting for drop-off, inspection, or has been issued in the sample order.</dd></div>
+    <div class="row"><dt>Create a return label</dt><dd>After the customer confirms, create a demo label and provide a tracking reference and QR link. It shows the handoff to label printing or QR drop-off without issuing real postage.</dd></div>
+    <div class="row"><dt>Book an exchange</dt><dd>Check the requested size or colour before offering it. Reserve it after confirmation, or explain the available alternatives if it’s out of stock.</dd></div>
+    <div class="row"><dt>Hand off to a person</dt><dd>Open a support ticket with the context collected so far when the case needs human review. The customer is told what happens next.</dd></div>
+  </dl>
+  <p class="diagram-caption">Try a sample order and open <a href="/console?trace=1">View trace</a> to see which rules applied and what changed. The demo doesn’t move money or issue carrier labels.</p>
+</section>
 <div class="index-links">
   <span class="kicker">Agent design</span>
   <a href="/design/process">Process</a>
   <a href="/design/architecture">Architecture</a>
   <a href="/design/evals">Evals</a>
   <a href="/design/harness">Harness</a>
+  <a href="/design/adlc">ADLC</a>
   <span class="kicker" style="flex-basis:100%;margin-top:8px;">Explainability lives in the chatbot trace — open <a href="/console?trace=1">View trace</a> after each turn.</span>
 </div>

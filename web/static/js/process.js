@@ -8,7 +8,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("journeyList").innerHTML = data.journey_states
     .map(([name, desc], i) => row(i + 1, name, desc))
     .join("");
-  document.getElementById("toolsList").innerHTML = data.tools.map(([name, desc], i) => row(i + 1, name, desc)).join("");
+  document.getElementById("toolsList").innerHTML = data.tools
+    .map((t, i) => {
+      const name = Array.isArray(t) ? t[0] : t.id || t[0];
+      const desc = Array.isArray(t) ? t[2] || t[1] : t.description;
+      return row(i + 1, name, desc);
+    })
+    .join("");
   document.getElementById("adlcList").innerHTML = data.adlc_phases
     .map(([name, desc], i) => row(i + 1, name, desc))
     .join("");
